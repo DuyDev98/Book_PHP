@@ -191,28 +191,31 @@
 
         function getPaymentBadge(order) {
             const method = (order.PhuongThucThanhToan || 'COD').toUpperCase();
-            const payStatus = order.TrangThaiThanhToan || 'ChuaThanhToan';
+            const payStatus = order.TrangThaiThanhToan || 'pending';
             if (payStatus === 'CanHoanTien') {
                 return `<span class="badge bg-danger-subtle text-danger border rounded-pill px-2 py-1"><i class="bi bi-arrow-counterclockwise me-1"></i>${method} • Chờ hoàn tiền</span>`;
             }
             if (payStatus === 'DaHoanTien') {
                 return `<span class="badge bg-info-subtle text-info-emphasis border rounded-pill px-2 py-1"><i class="bi bi-check-circle me-1"></i>${method} • Đã hoàn tiền</span>`;
             }
-            if (payStatus === 'DaThanhToan' || order.TrangThai === 'Đã giao') {
+            if (payStatus === 'paid') {
                 return `<span class="badge bg-success-subtle text-success border rounded-pill px-2 py-1"><i class="bi bi-check2-all me-1"></i>${method} • Đã thanh toán</span>`;
             }
             if (method === 'VIETQR') {
-                return `<span class="badge bg-primary-subtle text-primary border rounded-pill px-2 py-1"><i class="bi bi-qr-code me-1"></i>VietQR • Chờ xác nhận CK</span>`;
+                if (payStatus === 'pending_verify') {
+                    return `<span class="badge bg-info-subtle text-info-emphasis border rounded-pill px-2 py-1"><i class="bi bi-bank me-1"></i>VietQR • Chờ cửa hàng xác nhận</span>`;
+                }
+                return `<span class="badge bg-primary-subtle text-primary border rounded-pill px-2 py-1"><i class="bi bi-qr-code me-1"></i>VietQR • Chờ thanh toán</span>`;
             }
             return `<span class="badge bg-light text-secondary border rounded-pill px-2 py-1"><i class="bi bi-cash me-1"></i>COD • Thanh toán khi nhận</span>`;
         }
 
         function renderOrderCard(order) {
             const canCancel = ['ChoDuyet', 'Chờ xác nhận', 'Chờ duyệt', 'Đang xử lý', 'DangXuLy'].includes(order.TrangThai)
-                && order.TrangThaiThanhToan !== 'DaThanhToan';
+                && order.TrangThaiThanhToan !== 'paid';
             const showQrBtn = (order.PhuongThucThanhToan === 'VIETQR')
                 && !['Đã hủy', 'DaHuy'].includes(order.TrangThai)
-                && !['DaThanhToan', 'CanHoanTien', 'DaHoanTien'].includes(order.TrangThaiThanhToan);
+                && !['paid', 'CanHoanTien', 'DaHoanTien'].includes(order.TrangThaiThanhToan);
 
             const items = (order.chi_tiets || []).map(item => {
                 const book = item.sach || {};

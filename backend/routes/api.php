@@ -65,9 +65,11 @@ Route::middleware('auth:sanctum')->group(function () {
 
     // Đơn hàng của khách hàng
     Route::post('/orders/create', [OrderController::class, 'create']);
+    Route::post('/orders/{orderCode}/mark-transferred', [OrderController::class, 'markTransferred']);
     Route::get('/orders/my-orders', [OrderController::class, 'myOrders']);
     Route::get('/orders/best-sellers', [OrderController::class, 'bestSellers']);
     Route::get('/orders/customer/{maKH}', [OrderController::class, 'customerOrders']);
+    Route::post('/orders/{orderCode}/mock-pay', [OrderController::class, 'mockPay']);
     Route::get('/orders/{id}', [OrderController::class, 'show']);
     Route::put('/orders/{id}/cancel', [OrderController::class, 'cancel']);
 
@@ -113,6 +115,7 @@ Route::middleware(['auth:sanctum', 'admin'])->group(function () {
 
     // Quản lý Đơn hàng
     Route::get('/admin/orders', [OrderController::class, 'adminIndex']);
+    Route::post('/admin/orders/{orderCode}/confirm-paid', [OrderController::class, 'confirmPaid']);
     Route::put('/orders/{id}/status', [OrderController::class, 'updateStatus']);
     Route::delete('/orders/{id}/items/{bookId}', [OrderController::class, 'deleteItem']);
 

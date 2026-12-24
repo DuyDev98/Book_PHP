@@ -53,11 +53,11 @@
                                 <option value="ChoDuyet">ChoDuyet (Chờ duyệt đơn)</option>
                                 <option value="Đang xử lý">Đang xử lý (Đóng gói)</option>
                                 <option value="Đang giao">Đang giao hàng</option>
-                                <option value="Đã giao">Đã giao (Tính doanh thu)</option>
+                                <option value="Đã giao">Đã giao</option>
                                 <option value="Đã hủy">Đã hủy (Đã hoàn kho)</option>
                             </select>
                         </div>
-                        <div class="col-md-3">
+                        <div class="col-md-2">
                             <select id="filterPaymentMethod" class="form-select" onchange="loadAdminOrders(1)">
                                 <option value="">-- Mọi phương thức TT --</option>
                                 <option value="COD">Tiền mặt (COD)</option>
@@ -65,8 +65,16 @@
                             </select>
                         </div>
                         <div class="col-md-2">
-                            <button class="btn btn-outline-primary w-100" onclick="loadAdminOrders(1)">
-                                <i class="bi bi-search me-1"></i>Lọc
+                            <select id="filterPaymentStatus" class="form-select" onchange="loadAdminOrders(1)" aria-label="Lọc trạng thái thanh toán">
+                                <option value="">-- Trạng thái TT --</option>
+                                <option value="pending">Chưa thanh toán</option>
+                                <option value="pending_verify">Chờ xác nhận chuyển khoản</option>
+                                <option value="paid">Đã thanh toán</option>
+                            </select>
+                        </div>
+                        <div class="col-md-1">
+                            <button class="btn btn-outline-primary w-100" onclick="loadAdminOrders(1)" title="Lọc đơn hàng" aria-label="Lọc đơn hàng">
+                                <i class="bi bi-search"></i>
                             </button>
                         </div>
                     </div>
@@ -127,16 +135,21 @@
 
         function renderPaymentCell(o) {
             const method = (o.PhuongThucThanhToan || 'COD').toUpperCase();
-            const pStatus = o.TrangThaiThanhToan || 'ChuaThanhToan';
+            const pStatus = o.TrangThaiThanhToan || 'pending';
+            const paymentRef = String(o.payment_ref || '');
             let badge = '<span class="badge bg-light text-secondary border">Thu hộ COD</span>';
             if (pStatus === 'CanHoanTien') {
                 badge = '<span class="badge bg-danger-subtle text-danger border border-danger-subtle">Cần hoàn tiền</span>';
             } else if (pStatus === 'DaHoanTien') {
                 badge = '<span class="badge bg-info-subtle text-info-emphasis border">Đã hoàn tiền</span>';
-            } else if (pStatus === 'DaThanhToan' || o.TrangThai === 'Đã giao') {
-                badge = '<span class="badge bg-success-subtle text-success">Đã TT</span>';
+            } else if (paymentRef.toUpperCase().startsWith('MOCK-')) {
+                badge = `<span class="badge bg-danger-subtle text-danger border border-danger-subtle">DEMO · ${escapeHtml(paymentRef)}</span>`;
+            } else if (pStatus === 'paid') {
+                badge = '<span class="badge bg-success-subtle text-success">Đã thanh toán</span>';
             } else if (method === 'VIETQR') {
-                badge = '<span class="badge bg-warning-subtle text-warning-emphasis">Chờ xác nhận CK</span>';
+                badge = pStatus === 'pending_verify'
+                    ? `<span class="badge bg-info-subtle text-info-emphasis">Khách báo đã chuyển khoản</span>${o.payment_reported_at ? `<small class="d-block text-muted">${escapeHtml(new Date(o.payment_reported_at).toLocaleString('vi-VN'))}</small>` : ''}`
+                    : '<span class="badge bg-warning-subtle text-warning-emphasis">Chờ thanh toán VietQR</span>';
             }
             return `<div class="small fw-bold">${escapeHtml(method)}</div>${badge}`;
         }
@@ -145,12 +158,14 @@
             const search = document.getElementById('searchOrderInput').value.trim();
             const status = document.getElementById('filterStatus').value;
             const paymentMethod = document.getElementById('filterPaymentMethod').value;
+            const paymentStatus = document.getElementById('filterPaymentStatus').value;
 
             try {
                 const res = await api.get('/admin/orders', {
                     search: search,
                     status: status,
                     payment_method: paymentMethod,
+                    payment_status: paymentStatus,
                     page: page,
                     per_page: 10
                 });
@@ -235,9 +250,16 @@
         }
 
         function renderDetailModalContent(o) {
-            const pStatus = o.TrangThaiThanhToan || 'ChuaThanhToan';
+            const pStatus = o.TrangThaiThanhToan || 'pending';
+            const paymentMethod = (o.PhuongThucThanhToan || 'COD').toUpperCase();
+            const paymentRef = String(o.payment_ref || '');
+            const isMockPayment = paymentRef.toUpperCase().startsWith('MOCK-');
+            const isCancelled = ['Đã hủy', 'DaHuy'].includes(o.TrangThai);
+            const isPendingVietQr = paymentMethod === 'VIETQR'
+                && ['pending', 'pending_verify'].includes(pStatus)
+                && !isCancelled;
             const canModifyItems = !['Đã giao', 'DaGiao', 'Đã hủy', 'DaHuy'].includes(o.TrangThai)
-                && pStatus !== 'DaThanhToan';
+                && pStatus !== 'paid';
             const items = (o.chi_tiets || []).map(item => {
                 const b = item.sach || {};
                 return `
@@ -262,8 +284,62 @@
                 `;
             }).join('');
 
-            const isCancelled = ['Đã hủy', 'DaHuy'].includes(o.TrangThai);
             const showRefundOptions = isCancelled || ['CanHoanTien', 'DaHoanTien'].includes(pStatus);
+            const paymentStatusLabel = {
+                pending: 'Chưa thanh toán',
+                pending_verify: 'Khách báo chuyển khoản — chờ xác nhận',
+                paid: 'Đã thanh toán',
+                CanHoanTien: 'Cần hoàn tiền cho khách',
+                DaHoanTien: 'Đã hoàn tiền cho khách'
+            }[pStatus] || pStatus;
+            let paymentReviewPanel = '';
+            if (isMockPayment) {
+                paymentReviewPanel = `
+                    <div class="alert alert-danger">
+                        <strong><i class="bi bi-exclamation-triangle-fill me-1"></i>GIAO DỊCH DEMO — KHÔNG PHẢI TIỀN THẬT</strong>
+                        <div class="small mt-1">Mã: <code>${escapeHtml(paymentRef)}</code></div>
+                        ${o.paid_at ? `<div class="small">Thời điểm giả lập: ${escapeHtml(new Date(o.paid_at).toLocaleString('vi-VN'))}</div>` : ''}
+                    </div>
+                `;
+            } else if (isPendingVietQr) {
+                paymentReviewPanel = `
+                    <div class="alert alert-warning">
+                        <strong><i class="bi bi-bank me-1"></i>${pStatus === 'pending_verify' ? 'Khách báo đã chuyển khoản — chờ đối soát' : 'Đơn VietQR đang chờ thanh toán'}</strong>
+                        <div class="small mt-1">Chỉ xác nhận sau khi tiền đã xuất hiện trong sao kê tài khoản. Không xác nhận chỉ dựa trên ảnh chụp giao dịch từ khách.</div>
+                        ${o.payment_reported_at
+                            ? `<div class="small mt-2"><strong>Khách đã báo chuyển khoản</strong> lúc ${escapeHtml(new Date(o.payment_reported_at).toLocaleString('vi-VN'))}. Việc này chưa xác nhận tiền đã vào tài khoản.</div>`
+                            : '<div class="small mt-2">Khách chưa báo đã chuyển khoản.</div>'}
+                        <div class="small mt-2">Số tiền cần nhận: <strong>${formatMoney(o.TongTien)}</strong></div>
+                        <div class="small">Nội dung chuyển khoản: <code>BOOKSTORE DH${escapeHtml(o.MaDH)}</code></div>
+                        <button type="button" class="btn btn-success btn-sm mt-3 fw-semibold" onclick="confirmVietQrPayment(${o.MaDH}, ${Number(o.TongTien) || 0})">
+                            <i class="bi bi-check-circle me-1"></i>Đã đối chiếu tiền vào — xác nhận
+                        </button>
+                    </div>
+                `;
+            } else if (isCancelled && paymentMethod === 'VIETQR' && pStatus === 'pending_verify') {
+                paymentReviewPanel = `
+                    <div class="alert alert-danger">
+                        <strong><i class="bi bi-exclamation-triangle me-1"></i>Đơn đã hủy sau khi khách báo chuyển khoản</strong>
+                        <div class="small mt-1">Đối chiếu sao kê ngân hàng. Nếu tiền đã vào, cập nhật xử lý hoàn tiền; trạng thái báo chuyển khoản không chứng minh tiền đã nhận.</div>
+                        ${o.payment_reported_at ? `<div class="small mt-1">Khách báo lúc ${escapeHtml(new Date(o.payment_reported_at).toLocaleString('vi-VN'))}.</div>` : ''}
+                    </div>
+                `;
+            } else if (pStatus === 'CanHoanTien') {
+                paymentReviewPanel = `
+                    <div class="alert alert-warning">
+                        <strong><i class="bi bi-arrow-counterclockwise me-1"></i>Đang chờ hoàn tiền thực tế</strong>
+                        <div class="small mt-1">Dashboard vẫn tính khoản tiền này cho đến khi hoàn tiền qua ngân hàng và cập nhật trạng thái “Đã hoàn tiền”.</div>
+                    </div>
+                `;
+            } else if (paymentMethod === 'VIETQR' && pStatus === 'paid') {
+                paymentReviewPanel = `
+                    <div class="alert alert-success">
+                        <strong><i class="bi bi-check-circle-fill me-1"></i>Đã xác nhận thanh toán VietQR</strong>
+                        ${paymentRef ? `<div class="small mt-1">Mã giao dịch ngân hàng: <code>${escapeHtml(paymentRef)}</code></div>` : '<div class="small mt-1">Không lưu mã giao dịch ngân hàng.</div>'}
+                        ${o.paid_at ? `<div class="small">Thời điểm xác nhận: ${escapeHtml(new Date(o.paid_at).toLocaleString('vi-VN'))}</div>` : ''}
+                    </div>
+                `;
+            }
 
             const html = `
                 <div class="d-flex justify-content-end mb-3">
@@ -286,6 +362,8 @@
                         ${o.GhiChuGiaoHang ? `<div class="small text-muted mt-1"><em>Ghi chú: ${escapeHtml(o.GhiChuGiaoHang)}</em></div>` : ''}
                     </div>
                 </div>
+
+                ${paymentReviewPanel}
 
                 <!-- Danh sách món đặt -->
                 <h6 class="fw-bold mb-2">Sản phẩm trong đơn:</h6>
@@ -321,21 +399,19 @@
                                 <option value="ChoDuyet" ${['ChoDuyet', 'Chờ duyệt', 'Chờ xác nhận'].includes(o.TrangThai) ? 'selected' : ''}>ChoDuyet (Chờ duyệt đơn)</option>
                                 <option value="Đang xử lý" ${['Đang xử lý', 'DangXuLy'].includes(o.TrangThai) ? 'selected' : ''}>Đang xử lý (Đóng gói)</option>
                                 <option value="Đang giao" ${['Đang giao', 'DangGiao'].includes(o.TrangThai) ? 'selected' : ''}>Đang giao hàng</option>
-                                <option value="Đã giao" ${['Đã giao', 'DaGiao'].includes(o.TrangThai) ? 'selected' : ''}>Đã giao (Chốt tính doanh thu)</option>
+                                <option value="Đã giao" ${['Đã giao', 'DaGiao'].includes(o.TrangThai) ? 'selected' : ''}>Đã giao</option>
                                 <option value="Đã hủy" ${['Đã hủy', 'DaHuy'].includes(o.TrangThai) ? 'selected' : ''}>Đã hủy (Tự động hoàn kho)</option>
                             </select>
                         </div>
                         <div class="col-md-4">
                             <label class="form-label small fw-bold"><i class="bi bi-cash-stack me-1 text-success"></i>Trạng thái thanh toán:</label>
-                            <select id="modalPayStatusSelect" class="form-select">
-                                <option value="ChuaThanhToan" ${pStatus === 'ChuaThanhToan' ? 'selected' : ''}>Chưa thanh toán (COD)</option>
-                                <option value="ChoXacNhanCK" ${pStatus === 'ChoXacNhanCK' ? 'selected' : ''}>Chờ xác nhận CK VietQR</option>
-                                <option value="DaThanhToan" ${pStatus === 'DaThanhToan' ? 'selected' : ''}>Đã thanh toán</option>
-                                ${showRefundOptions ? `
-                                    <option value="CanHoanTien" ${pStatus === 'CanHoanTien' ? 'selected' : ''}>Cần hoàn tiền cho khách</option>
-                                    <option value="DaHoanTien" ${pStatus === 'DaHoanTien' ? 'selected' : ''}>Đã hoàn tiền cho khách</option>
-                                ` : ''}
-                            </select>
+                            ${showRefundOptions ? `
+                                <select id="modalPayStatusSelect" class="form-select">
+                                    <option value="${escapeHtml(pStatus)}" selected>${escapeHtml(paymentStatusLabel)}</option>
+                                    ${!['CanHoanTien', 'DaHoanTien'].includes(pStatus) ? '<option value="CanHoanTien">Cần hoàn tiền cho khách</option>' : ''}
+                                    ${pStatus !== 'DaHoanTien' ? '<option value="DaHoanTien">Đã hoàn tiền cho khách</option>' : ''}
+                                </select>
+                            ` : `<div class="form-control bg-light">${escapeHtml(paymentStatusLabel)}</div>`}
                         </div>
                         <div class="col-md-3">
                             <button class="btn btn-primary w-100 fw-semibold" onclick="updateOrderStatus(${o.MaDH})">
@@ -344,12 +420,45 @@
                         </div>
                     </div>
                     <small class="text-muted d-block mt-2">
-                        <i class="bi bi-info-circle me-1"></i>Nếu chuyển sang <strong>Đã hủy</strong>, toàn bộ sách và lượt dùng Voucher sẽ tự động được hoàn lại. Nếu khôi phục từ Đã hủy, hệ thống sẽ kiểm tra tồn kho trước khi trừ lại.
+                        <i class="bi bi-info-circle me-1"></i>Xác nhận tiền VietQR bằng nút đối soát phía trên. Khi đơn bị hủy, kho và lượt dùng voucher được hoàn lại.
                     </small>
                 </div>
             `;
 
             document.getElementById('detailModalBody').innerHTML = html;
+        }
+
+        async function confirmVietQrPayment(id, amount) {
+            const result = await Swal.fire({
+                title: 'Xác nhận đã nhận tiền?',
+                html: `Đối chiếu sao kê ngân hàng: nhận đúng <strong>${formatMoney(amount)}</strong> với nội dung <code>BOOKSTORE DH${id}</code>.<br><span class="text-danger small">Không xác nhận nếu chỉ mới thấy ảnh chụp/biên lai do khách gửi.</span>`,
+                input: 'text',
+                inputLabel: 'Mã giao dịch trên sao kê (nếu có)',
+                inputPlaceholder: 'Nhập mã giao dịch ngân hàng',
+                inputAttributes: { maxlength: 64, autocomplete: 'off' },
+                inputValidator: value => value && value.trim().toUpperCase().startsWith('MOCK-')
+                    ? 'Mã MOCK chỉ dùng cho giao dịch demo.'
+                    : undefined,
+                icon: 'warning',
+                showCancelButton: true,
+                confirmButtonText: 'Đã đối chiếu — xác nhận tiền vào',
+                cancelButtonText: 'Hủy',
+                confirmButtonColor: '#198754'
+            });
+
+            if (!result.isConfirmed) return;
+
+            try {
+                const paymentRef = String(result.value || '').trim();
+                const response = await api.post(`/admin/orders/${id}/confirm-paid`, {
+                    payment_ref: paymentRef || null
+                });
+                showToast(response.message, 'success');
+                await viewOrderDetail(id);
+                loadAdminOrders(1);
+            } catch (error) {
+                showToast(error.message, 'error');
+            }
         }
 
         function printCurrentOrderSlip() {
@@ -407,7 +516,7 @@
                     <div style="text-align:right;margin-top:16px;line-height:1.8;">
                         ${Number(o.SoTienGiam) > 0 ? `<div>Voucher (${escapeHtml(o.MaGiamGia || '')}): <strong>-${formatMoney(o.SoTienGiam)}</strong></div>` : ''}
                         <div>Phí vận chuyển: <strong>${formatMoney(o.PhiVanChuyen)}</strong></div>
-                        <div style="font-size:1.25rem;color:#dc2626;"><strong>TỔNG THU: ${['DaThanhToan', 'CanHoanTien', 'DaHoanTien'].includes(o.TrangThaiThanhToan) ? '0 đ (Đã thanh toán)' : formatMoney(o.TongTien)}</strong></div>
+                        <div style="font-size:1.25rem;color:#dc2626;"><strong>TỔNG THU: ${['paid', 'CanHoanTien', 'DaHoanTien'].includes(o.TrangThaiThanhToan) ? '0 đ (Đã thanh toán)' : formatMoney(o.TongTien)}</strong></div>
                     </div>
                     <script>window.onload = () => window.print();<\/script>
                 </body>
@@ -418,13 +527,12 @@
 
         async function updateOrderStatus(id) {
             const status = document.getElementById('modalStatusSelect').value;
-            const payStatus = document.getElementById('modalPayStatusSelect').value;
+            const paymentStatusSelect = document.getElementById('modalPayStatusSelect');
+            const payload = { TrangThai: status };
+            if (paymentStatusSelect) payload.TrangThaiThanhToan = paymentStatusSelect.value;
 
             try {
-                const res = await api.put(`/orders/${id}/status`, {
-                    TrangThai: status,
-                    TrangThaiThanhToan: payStatus
-                });
+                const res = await api.put(`/orders/${id}/status`, payload);
                 if (res.success) {
                     showToast(res.message, 'success');
                     viewOrderDetail(id);
@@ -462,12 +570,16 @@
         async function exportOrdersExcel() {
             const search = document.getElementById('searchOrderInput').value.trim();
             const status = document.getElementById('filterStatus').value;
+            const paymentMethod = document.getElementById('filterPaymentMethod').value;
+            const paymentStatus = document.getElementById('filterPaymentStatus').value;
 
             try {
                 showToast('Đang tạo báo cáo Excel...', 'info');
                 const res = await api.get('/admin/orders', {
                     search: search,
                     status: status,
+                    payment_method: paymentMethod,
+                    payment_status: paymentStatus,
                     page: 1,
                     per_page: 500
                 });
@@ -494,7 +606,10 @@
                         'Số Tiền Giảm (VNĐ)',
                         'Phí Vận Chuyển (VNĐ)',
                         'Tổng Thanh Toán (VNĐ)',
-                        'Trạng Thái'
+                        'Trạng Thái Đơn',
+                        'Trạng Thái Thanh Toán',
+                        'Mã Giao Dịch',
+                        'Thời Điểm Thanh Toán'
                     ]
                 ];
 
@@ -511,7 +626,10 @@
                         parseFloat(o.SoTienGiam) || 0,
                         parseFloat(o.PhiVanChuyen) || 0,
                         parseFloat(o.TongTien) || 0,
-                        o.TrangThai
+                        o.TrangThai,
+                        o.TrangThaiThanhToan || '',
+                        o.payment_ref || '',
+                        o.paid_at ? new Date(o.paid_at).toLocaleString('vi-VN') : ''
                     ]);
                 });
 

@@ -248,7 +248,7 @@ class PracticalEcommerceAndBugfixesTest extends TestCase
         $orderId = $orderRes->json('data.MaDH');
         $this->assertEquals(320000, (float) $orderRes->json('data.TongTien')); // 350k - 30k + freeship (0)
         $this->assertEquals('VIETQR', $orderRes->json('data.PhuongThucThanhToan'));
-        $this->assertEquals('ChoXacNhanCK', $orderRes->json('data.TrangThaiThanhToan'));
+        $this->assertEquals(DonHang::TT_PENDING, $orderRes->json('data.TrangThaiThanhToan'));
         $this->assertEquals($initialUsed + 1, $coupon->fresh()->DaSuDung);
 
         // Món cũ trong giỏ hàng vẫn được giữ nguyên

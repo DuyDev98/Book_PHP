@@ -67,12 +67,12 @@ Toàn bộ 11 bảng được thiết kế chuẩn hóa 3NF trong CSDL MySQL `bo
 
 ## 3. CÁC QUY TẮC NGHIỆP VỤ CỐT LÕI ĐÃ ĐƯỢC HIỆN THỰC
 1. **Kiểm soát Tồn kho (Inventory Flow) & Giao dịch (ACID):**
-   - Đặt hàng: Kiểm tra tồn kho từng món. Nếu đủ hàng, tạo đơn và trừ tồn kho ngay lập tức trong `DB::transaction`.
+   - Đặt hàng: Kiểm tra tồn kho từng món. Nếu đủ hàng, tạo đơn và trừ tồn kho ngay lập tức trong `DB::transaction`; xác nhận thanh toán không trừ kho lần nữa.
    - Hủy đơn: Khi khách hàng hoặc admin hủy đơn ở trạng thái chưa giao, hệ thống **tự động hoàn trả chính xác số lượng sách về lại kho**.
    - Admin xóa món lẻ trong đơn: Hoàn trả số lượng món đó về kho và tự động tính lại tổng tiền.
 2. **Quy tắc Tính Doanh thu Chuẩn:**
-   - Chỉ các đơn hàng có trạng thái **`TrangThai = 'Đã giao'`** mới được tính vào doanh thu thực tế.
-   - Các đơn `ChoDuyet`, `Đang giao`, hoặc `Đã hủy` tuyệt đối không ghi nhận vào doanh thu.
+   - Dashboard tính các đơn `paid` và `CanHoanTien` (đã nhận tiền nhưng chưa hoàn thực tế); chỉ trừ doanh thu khi Admin cập nhật sang `DaHoanTien`. Đơn `pending` và `pending_verify` không được tính.
+   - COD được ghi nhận là đã thanh toán khi đơn giao thành công; VietQR chỉ được ghi nhận sau khi Admin xác nhận tiền vào tài khoản.
    - Thống kê tự động hiển thị biểu đồ Chart.js 7 ngày và danh sách cảnh báo sắp hết hàng (`SoLuongTon < 10`).
    - Hỗ trợ nút **Xuất Báo Cáo Doanh Thu ra Excel (.xlsx)** đa trang (Tổng quan, 7 ngày, Đơn mới nhất, Cảnh báo hết hàng).
    - Hỗ trợ **Xuất Danh Sách Đơn Hàng ra Excel (.xlsx)** theo bộ lọc tìm kiếm và trạng thái.
@@ -124,7 +124,16 @@ docker compose up -d --build
 - **Website Khách Hàng:** `http://localhost:3000` (Nginx tự proxy `/api` & `/storage` sang backend)
 - **Trang Quản Trị Admin:** `http://localhost:3000/admin/index.html`
 - **Backend REST API:** `http://localhost:8000/api` (healthcheck: `/up`)
-- **MySQL 8.4 (Docker):** cổng host `3307` (tránh xung đột với MySQL local cổng `3306`) — tự động `migrate` và `seed` lần đầu tiên.
+- **MySQL 8.0 (Docker):** cổng host `3308` (tránh xung đột với MySQL local cổng `3306` và container MySQL cũ trên `3307`) — tự động `migrate` và `seed` lần đầu tiên.
+
+### Thanh toán VietQR
+Trạng thái thanh toán được chuẩn hóa thành `pending` (chưa thanh toán), `pending_verify` (khách báo đã chuyển, chờ đối soát) và `paid` (đã xác nhận nhận tiền). Migration cập nhật các đơn cũ; đơn đã báo chuyển khoản được nhận diện qua `payment_reported_at`. Kho được trừ khi tạo đơn, không trừ lại khi xác nhận thanh toán.
+
+Trong modal QR, khách chọn **Tôi đã chuyển khoản / Xem đơn hàng** để gọi `POST /api/orders/{orderCode}/mark-transferred`. Lời báo chỉ chuyển trạng thái sang `pending_verify`, không xác nhận đã nhận tiền. Admin lọc đơn chờ, đối chiếu đúng số tiền và nội dung `BOOKSTORE DH{orderCode}` trên sao kê, rồi gọi `POST /api/admin/orders/{orderCode}/confirm-paid`; có thể lưu mã giao dịch ngân hàng.
+
+Giao diện checkout không hiển thị nút Demo để tránh nhầm giao dịch giả với tiền thật. Dành cho kiểm thử nội bộ, API `POST /api/orders/{orderCode}/mock-pay` vẫn hoạt động khi `APP_ENV=local` hoặc `staging` và chỉ cho chủ đơn VietQR. Production luôn trả 403; không có biến môi trường nào mở chế độ Demo trên production. Giao dịch Demo có mã `MOCK-*`, không phải tiền thật và thao tác lặp lại không tạo giao dịch mới hay trừ kho lần nữa.
+
+Test luồng đối soát trên web: tạo đơn VietQR, bấm **Tôi đã chuyển khoản / Xem đơn hàng**, mở Admin → Đơn hàng, xác nhận đơn hiện `pending_verify`, rồi chỉ sau khi đối chiếu sao kê mới xác nhận đã nhận tiền để thấy `paid`. Nếu cần kiểm thử Demo, gọi endpoint `mock-pay` bằng API client đã xác thực trên môi trường local/staging; Admin sẽ thấy mã `MOCK-*`. Dashboard tính tiền đã nhận chưa hoàn; khoản hoàn chỉ bị trừ khi Admin đánh dấu `DaHoanTien`.
 
 Nếu muốn chia sẻ nhanh link HTTPS miễn phí từ máy local qua **Cloudflare Tunnel** (thay `ngrok`):
 

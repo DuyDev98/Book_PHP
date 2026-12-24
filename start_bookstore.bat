@@ -5,42 +5,50 @@ echo    KHOI DONG HE THONG WEBSITE BAN SACH BOOKSTORE
 echo ========================================================
 echo.
 
-set "MYSQL_DIR=C:\xampp\mysql\bin"
-set "MYSQL_INI=C:\xampp\mysql\bin\my.ini"
-set "WINGET_PHP=C:\Users\Owner\AppData\Local\Microsoft\WinGet\Packages\PHP.PHP.8.2_Microsoft.Winget.Source_8wekyb3d8bbwe"
-set "XAMPP_PHP=C:\xampp\php"
+cd /d "%~dp0"
 
-if exist "%WINGET_PHP%\php.exe" (
-    set "PATH=%WINGET_PHP%;%MYSQL_DIR%;%PATH%"
-) else (
-    set "PATH=%XAMPP_PHP%;%MYSQL_DIR%;%PATH%"
+docker --version >nul 2>&1
+if errorlevel 1 (
+    echo [LOI] Docker chua duoc cai dat hoac khong co trong PATH.
+    pause
+    exit /b 1
 )
 
-echo 1. Kiem tra va khoi dong MySQL Server (XAMPP)...
-netstat -ano | findstr ":3306 " | findstr "LISTENING" >nul
-if %errorlevel%==0 (
-    echo    [OK] MySQL XAMPP dang chay tren cong 3306.
-) else (
-    start "XAMPP MySQL Server" /min "%MYSQL_DIR%\mysqld.exe" --defaults-file="%MYSQL_INI%" --console
-    timeout /t 3 /nobreak >nul
+docker compose version >nul 2>&1
+if errorlevel 1 (
+    echo [LOI] Docker Compose chua kha dung.
+    pause
+    exit /b 1
 )
 
-echo 2. Khoi dong Laravel Backend API (Port 8000)...
-netstat -ano | findstr ":8000 " | findstr "LISTENING" >nul
-if %errorlevel%==0 (
-    echo    [OK] Backend API dang chay tren cong 8000.
-) else (
-    start "Laravel Backend API" /min cmd /k "cd /d A:\bookPHP\backend && php artisan serve --port=8000"
+echo 1. Dang khoi dong Docker Compose...
+docker compose up -d --build
+if errorlevel 1 (
+    echo [LOI] Khong the khoi dong duoc cac container.
+    echo Hay mo Docker Desktop va thu lai.
+    pause
+    exit /b 1
+)
+
+echo.
+echo 2. Dang cho Backend va Frontend san sang...
+set "ready="
+for /l %%i in (1,1,30) do (
+    curl -fsS http://127.0.0.1:8000/up >nul 2>&1
+    if not errorlevel 1 (
+        set "ready=1"
+        goto ready
+    )
     timeout /t 2 /nobreak >nul
 )
 
-echo 3. Khoi dong Frontend Web Server (Port 3000)...
-netstat -ano | findstr ":3000 " | findstr "LISTENING" >nul
-if %errorlevel%==0 (
-    echo    [OK] Frontend Web dang chay tren cong 3000.
-) else (
-    start "Frontend Web Client" /min cmd /k "cd /d A:\bookPHP\frontend && php -S 127.0.0.1:3000"
-    timeout /t 1 /nobreak >nul
+:ready
+if not defined ready (
+    echo [LOI] Backend chua phan hoi sau 60 giay.
+    docker compose ps
+    docker compose logs --tail=50 backend
+    pause
+    exit /b 1
 )
 
 echo.
@@ -49,11 +57,7 @@ echo [HOAN TAT] He thong da san sang hoat dong:
 echo - Website Khach Hang: http://127.0.0.1:3000
 echo - Trang Quan Tri Admin: http://127.0.0.1:3000/admin/index.html
 echo - Backend RESTful API: http://127.0.0.1:8000/api
-echo.
-echo Tai khoan dang nhap mau:
-echo + Quan tri vien (Admin): admin / 123456
-echo + Khach hang (Customer): khachhang1 / 123456
+echo - MySQL: 127.0.0.1:3308
 echo ========================================================
 echo.
 start http://127.0.0.1:3000
-pause

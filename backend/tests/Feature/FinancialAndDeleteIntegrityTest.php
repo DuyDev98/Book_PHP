@@ -77,10 +77,14 @@ class FinancialAndDeleteIntegrityTest extends TestCase
         $orderId = $res->json('data.MaDH');
         $this->assertEquals(4, $book->fresh()->SoLuongTon);
 
-        // Admin xác nhận đã nhận tiền chuyển khoản
+        // Admin xác nhận đã nhận tiền chuyển khoản qua endpoint có khóa giao dịch
+        $this->actingAs($this->admin, 'sanctum')
+            ->postJson("/api/admin/orders/{$orderId}/confirm-paid")
+            ->assertStatus(200)
+            ->assertJsonPath('data.TrangThaiThanhToan', DonHang::TT_PAID);
+
         $this->actingAs($this->admin, 'sanctum')->putJson("/api/orders/{$orderId}/status", [
             'TrangThai' => 'Đang xử lý',
-            'TrangThaiThanhToan' => 'DaThanhToan',
         ])->assertStatus(200);
 
         // Khách cố tình bấm hủy đơn đã thu tiền -> bị chặn 400, kho không bị cộng oan

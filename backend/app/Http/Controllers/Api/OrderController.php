@@ -13,9 +13,158 @@ use App\Models\Sach;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Validator;
+use Illuminate\Support\Str;
 
 class OrderController extends Controller
 {
+    /**
+     * Let the customer notify the store that they initiated a VietQR transfer.
+     * This only records the report; it never marks the order as paid.
+     */
+    public function markTransferred(Request $request, string $orderCode)
+    {
+        $customer = $request->user()->khachHang;
+        if (! $customer) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Tài khoản không có hồ sơ khách hàng.',
+            ], 403);
+        }
+
+        return DB::transaction(function () use ($customer, $orderCode) {
+            $order = DonHang::where('MaDH', $orderCode)
+                ->where('MaKH', $customer->MaKH)
+                ->lockForUpdate()
+                ->first();
+
+            if (! $order) {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'Không tìm thấy đơn hàng yêu cầu.',
+                ], 404);
+            }
+
+            if ($order->PhuongThucThanhToan !== 'VIETQR' || $order->trangThaiChuan() === DonHang::DA_HUY) {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'Đơn hàng không còn chờ thanh toán VietQR.',
+                ], 409);
+            }
+
+            if ($order->TrangThaiThanhToan === DonHang::TT_PENDING_VERIFY) {
+                return response()->json([
+                    'success' => true,
+                    'message' => 'Đơn hàng đã được báo chuyển khoản và đang chờ Admin đối chiếu.',
+                    'data' => [
+                        'MaDH' => $order->MaDH,
+                        'TrangThaiThanhToan' => $order->TrangThaiThanhToan,
+                        'payment_reported_at' => $order->payment_reported_at,
+                    ],
+                ]);
+            }
+
+            if ($order->TrangThaiThanhToan !== DonHang::TT_PENDING) {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'Đơn hàng không ở trạng thái chờ thanh toán VietQR.',
+                ], 409);
+            }
+
+            $order->TrangThaiThanhToan = DonHang::TT_PENDING_VERIFY;
+            $order->payment_reported_at = now();
+            $order->save();
+
+            return response()->json([
+                'success' => true,
+                'message' => 'Đã báo chuyển khoản. Đơn vẫn chờ Admin đối chiếu tiền vào tài khoản.',
+                'data' => [
+                    'MaDH' => $order->MaDH,
+                    'TrangThaiThanhToan' => $order->TrangThaiThanhToan,
+                    'payment_reported_at' => $order->payment_reported_at,
+                ],
+            ]);
+        });
+    }
+
+    /**
+     * Mark an eligible VietQR order as paid in local/staging demo mode.
+     */
+    public function mockPay(Request $request, string $orderCode)
+    {
+        if (! app()->environment(['local', 'staging'])) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Chế độ giả lập thanh toán hiện đang tắt.',
+            ], 403);
+        }
+
+        $customer = $request->user()->khachHang;
+        if (! $customer) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Tài khoản không có hồ sơ khách hàng.',
+            ], 403);
+        }
+
+        return DB::transaction(function () use ($customer, $orderCode) {
+            $order = DonHang::where('MaDH', $orderCode)
+                ->where('MaKH', $customer->MaKH)
+                ->lockForUpdate()
+                ->first();
+
+            if (! $order) {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'Không tìm thấy đơn hàng yêu cầu.',
+                ], 404);
+            }
+
+            if ($order->PhuongThucThanhToan !== 'VIETQR') {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'Chỉ hỗ trợ giả lập thanh toán cho đơn VietQR.',
+                ], 409);
+            }
+
+            if ($order->TrangThaiThanhToan === DonHang::TT_PAID && Str::startsWith((string) $order->payment_ref, 'MOCK-')) {
+                return response()->json([
+                    'success' => true,
+                    'message' => 'Đơn hàng đã được thanh toán.',
+                    'data' => [
+                        'MaDH' => $order->MaDH,
+                        'TrangThaiThanhToan' => $order->TrangThaiThanhToan,
+                        'payment_ref' => $order->payment_ref,
+                        'paid_at' => $order->paid_at,
+                    ],
+                ]);
+            }
+
+            if ($order->trangThaiChuan() === DonHang::DA_HUY
+                || ! in_array($order->TrangThaiThanhToan, [DonHang::TT_PENDING, DonHang::TT_PENDING_VERIFY], true)) {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'Đơn hàng không ở trạng thái chờ thanh toán VietQR.',
+                ], 409);
+            }
+
+            $order->TrangThaiThanhToan = DonHang::TT_PAID;
+            $order->payment_ref = 'MOCK-'.Str::upper(Str::random(20));
+            $order->paid_at = now();
+            $order->save();
+
+            return response()->json([
+                'success' => true,
+                'message' => 'Đã giả lập thanh toán thành công.',
+                'data' => [
+                    'MaDH' => $order->MaDH,
+                    'TrangThaiThanhToan' => $order->TrangThaiThanhToan,
+                    'payment_ref' => $order->payment_ref,
+                    'paid_at' => $order->paid_at,
+                ],
+            ]);
+        });
+    }
+
     /**
      * Khách hàng đặt hàng (Checkout từ Giỏ hàng hoặc Mua ngay; hỗ trợ Mã giảm giá & Thanh toán COD/VietQR)
      */
@@ -141,7 +290,7 @@ class OrderController extends Controller
                 $tongThanhToan = max(0, $tongTienHang - $soTienGiam) + $phiVanChuyen;
 
                 $phuongThuc = strtoupper($request->get('PhuongThucThanhToan', 'COD'));
-                $trangThaiThanhToan = ($phuongThuc === 'VIETQR') ? 'ChoXacNhanCK' : 'ChuaThanhToan';
+                $trangThaiThanhToan = DonHang::TT_PENDING;
 
                 // 4. Tạo Đơn hàng
                 $donHang = DonHang::create([
@@ -318,6 +467,10 @@ class OrderController extends Controller
             $query->where('PhuongThucThanhToan', $request->payment_method);
         }
 
+        if ($request->filled('payment_status')) {
+            $query->where('TrangThaiThanhToan', $request->payment_status);
+        }
+
         if ($request->filled('search')) {
             $search = ltrim(trim($request->search), '#');
             $query->where(function ($q) use ($search) {
@@ -342,6 +495,81 @@ class OrderController extends Controller
                 'total' => $orders->total(),
             ],
         ]);
+    }
+
+    /**
+     * Admin confirms receipt of a pending VietQR transfer after checking the bank statement.
+     */
+    public function confirmPaid(Request $request, string $orderCode)
+    {
+        $paymentRef = $request->input('payment_ref');
+        if (is_string($paymentRef)) {
+            $paymentRef = trim($paymentRef);
+            $request->merge(['payment_ref' => $paymentRef !== '' ? $paymentRef : null]);
+        }
+
+        $validator = Validator::make($request->all(), [
+            'payment_ref' => ['nullable', 'string', 'max:64', "unique:donhang,payment_ref,{$orderCode},MaDH", 'not_regex:/^MOCK-/i'],
+        ], [
+            'payment_ref.unique' => 'Mã giao dịch này đã được ghi nhận cho đơn hàng khác.',
+            'payment_ref.not_regex' => 'Không thể dùng mã giao dịch Demo để xác nhận thanh toán thật.',
+        ]);
+
+        if ($validator->fails()) {
+            return response()->json([
+                'success' => false,
+                'message' => $validator->errors()->first(),
+                'errors' => $validator->errors(),
+            ], 422);
+        }
+
+        $paymentRef = $request->input('payment_ref');
+
+        return DB::transaction(function () use ($orderCode, $paymentRef) {
+            $order = DonHang::where('MaDH', $orderCode)->lockForUpdate()->first();
+
+            if (! $order) {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'Không tìm thấy đơn hàng.',
+                ], 404);
+            }
+
+            if ($order->PhuongThucThanhToan !== 'VIETQR') {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'Chỉ xác nhận thanh toán chuyển khoản VietQR tại đây.',
+                ], 409);
+            }
+
+            if ($order->TrangThaiThanhToan === DonHang::TT_PAID && ! Str::startsWith((string) $order->payment_ref, 'MOCK-')) {
+                return response()->json([
+                    'success' => true,
+                    'message' => 'Đơn hàng đã được xác nhận thanh toán.',
+                    'data' => $order,
+                ]);
+            }
+
+            if (! in_array($order->TrangThaiThanhToan, [DonHang::TT_PENDING, DonHang::TT_PENDING_VERIFY], true)
+                || $order->trangThaiChuan() === DonHang::DA_HUY) {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'Đơn hàng không còn ở trạng thái chờ xác nhận thanh toán VietQR.',
+                ], 409);
+            }
+
+            // Inventory was deducted when the order was created; payment confirmation must not deduct it again.
+            $order->TrangThaiThanhToan = DonHang::TT_PAID;
+            $order->payment_ref = $paymentRef;
+            $order->paid_at = now();
+            $order->save();
+
+            return response()->json([
+                'success' => true,
+                'message' => "Đã xác nhận nhận tiền chuyển khoản cho đơn hàng #{$order->MaDH}.",
+                'data' => $order,
+            ]);
+        });
     }
 
     /**
@@ -370,6 +598,26 @@ class OrderController extends Controller
         $order = DonHang::findOrFail($id);
         $oldStatus = $order->TrangThai;
         $oldPayment = $order->TrangThaiThanhToan;
+        $newStatus = DonHang::chuanHoaTrangThai($rawStatus);
+
+        $refundStatuses = [DonHang::TT_CAN_HOAN_TIEN, DonHang::TT_DA_HOAN_TIEN];
+        $isAllowedRefundUpdate = $newStatus === DonHang::DA_HUY
+            && in_array($paymentStatus, $refundStatuses, true);
+        if ($paymentStatus !== null && $paymentStatus !== $oldPayment && ! $isAllowedRefundUpdate) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Dùng luồng xác nhận hoặc hoàn tiền tương ứng để thay đổi trạng thái thanh toán.',
+            ], 409);
+        }
+
+        if ($order->PhuongThucThanhToan === 'VIETQR'
+            && $newStatus === DonHang::DA_GIAO
+            && $oldPayment !== DonHang::TT_PAID) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Cần xác nhận đã nhận tiền VietQR trước khi hoàn tất giao hàng.',
+            ], 409);
+        }
 
         try {
             $order->capNhatTrangThai($rawStatus, $paymentStatus);

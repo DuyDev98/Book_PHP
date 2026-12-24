@@ -484,6 +484,11 @@ class RealisticFakeDataSeeder extends Seeder
             $deliveredPurchasePairs = [];
 
             foreach ($orderSpecs as $idx => [$daysAgo, $status, $method, $payStatus, $itemDefs, $couponCode, $note]) {
+                $payStatus = [
+                    'DaThanhToan' => DonHang::TT_PAID,
+                    'ChuaThanhToan' => DonHang::TT_PENDING,
+                    'ChoXacNhanCK' => DonHang::TT_PENDING_VERIFY,
+                ][$payStatus] ?? $payStatus;
                 $kh = $buyerPool[$idx % $buyerPool->count()];
                 $subtotal = 0;
                 $lineItems = [];
@@ -529,6 +534,8 @@ class RealisticFakeDataSeeder extends Seeder
                     'ThongTinGiamGia' => $snapshot,
                     'PhuongThucThanhToan' => $method,
                     'TrangThaiThanhToan' => $payStatus,
+                    'paid_at' => $payStatus === DonHang::TT_PAID ? $orderTime : null,
+                    'payment_reported_at' => $payStatus === DonHang::TT_PENDING_VERIFY ? $orderTime : null,
                     'DiaChiGiaoHang' => "{$kh->HoTen} ({$kh->SDienThoai}) - {$kh->DiaChi}",
                     'GhiChuGiaoHang' => $note,
                     'TrangThai' => $status,

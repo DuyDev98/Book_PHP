@@ -22,14 +22,13 @@ class AdminDashboardController extends Controller
     {
         $now = Carbon::now();
 
-        // 1. Tổng doanh thu tháng (Chỉ đơn 'Đã giao' trong tháng này)
-        $monthlyRevenue = DonHang::whereIn('TrangThai', ['Đã giao', 'DaGiao'])
-            ->whereMonth('NgayDat', $now->month)
-            ->whereYear('NgayDat', $now->year)
+        // Refunds are deducted only after the bank refund is completed.
+        $monthlyRevenue = DonHang::whereIn('TrangThaiThanhToan', DonHang::TRANG_THAI_TINH_DOANH_THU)
+            ->whereMonth('paid_at', $now->month)
+            ->whereYear('paid_at', $now->year)
             ->sum('TongTien');
 
-        // 2. Tổng doanh thu toàn thời gian (Chỉ đơn 'Đã giao')
-        $totalRevenue = DonHang::whereIn('TrangThai', ['Đã giao', 'DaGiao'])->sum('TongTien');
+        $totalRevenue = DonHang::whereIn('TrangThaiThanhToan', DonHang::TRANG_THAI_TINH_DOANH_THU)->sum('TongTien');
 
         // 3. Tổng số đơn hàng trong tháng (Loại trừ hoàn toàn các đơn 'Đã hủy')
         $monthlyOrderCount = DonHang::whereNotIn('TrangThai', ['Đã hủy', 'DaHuy'])
@@ -52,16 +51,16 @@ class AdminDashboardController extends Controller
             ->take(10)
             ->get();
 
-        // 7. Biểu đồ doanh thu 7 ngày gần nhất (Chỉ tính đơn 'Đã giao')
+        // 7. Biểu đồ tiền đã nhận, trừ khoản hoàn tiền đã hoàn tất
         $sevenDaysAgo = Carbon::now()->subDays(6)->startOfDay();
-        $dailyRevenuesRaw = DonHang::whereIn('TrangThai', ['Đã giao', 'DaGiao'])
-            ->where('NgayDat', '>=', $sevenDaysAgo)
+        $dailyRevenuesRaw = DonHang::whereIn('TrangThaiThanhToan', DonHang::TRANG_THAI_TINH_DOANH_THU)
+            ->where('paid_at', '>=', $sevenDaysAgo)
             ->select(
-                DB::raw('DATE(NgayDat) as date'),
+                DB::raw('DATE(paid_at) as date'),
                 DB::raw('SUM(TongTien) as revenue'),
                 DB::raw('COUNT(*) as order_count')
             )
-            ->groupBy(DB::raw('DATE(NgayDat)'))
+            ->groupBy(DB::raw('DATE(paid_at)'))
             ->get()
             ->keyBy('date');
 

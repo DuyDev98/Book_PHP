@@ -440,8 +440,19 @@
                         </div>
                     </div>
                 `,
+                showConfirmButton: true,
                 confirmButtonText: 'Tôi đã chuyển khoản / Xem đơn hàng',
-                confirmButtonColor: '#2563eb'
+                confirmButtonColor: '#0d6efd',
+                showLoaderOnConfirm: true,
+                preConfirm: async () => {
+                    try {
+                        return await api.post(`/orders/${order.MaDH}/mark-transferred`, {});
+                    } catch (error) {
+                        Swal.showValidationMessage(error.message || 'Không thể báo chuyển khoản.');
+                        return false;
+                    }
+                },
+                showCloseButton: true
             });
         }
 

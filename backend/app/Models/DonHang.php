@@ -5,6 +5,7 @@ namespace App\Models;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 
 class DonHang extends Model
 {
@@ -26,22 +27,33 @@ class DonHang extends Model
     public const DA_HUY = 'Đã hủy';
 
     // ===== Trạng thái thanh toán =====
-    public const TT_CHUA_THANH_TOAN = 'ChuaThanhToan';
+    public const TT_PENDING = 'pending';
 
-    public const TT_CHO_XAC_NHAN_CK = 'ChoXacNhanCK';
+    public const TT_PENDING_VERIFY = 'pending_verify';
 
-    public const TT_DA_THANH_TOAN = 'DaThanhToan';
+    public const TT_PAID = 'paid';
+
+    public const TT_CHUA_THANH_TOAN = self::TT_PENDING;
+
+    public const TT_CHO_XAC_NHAN_CK = self::TT_PENDING_VERIFY;
+
+    public const TT_DA_THANH_TOAN = self::TT_PAID;
 
     public const TT_CAN_HOAN_TIEN = 'CanHoanTien'; // Đơn đã thu tiền nhưng bị hủy -> shop nợ khách
 
     public const TT_DA_HOAN_TIEN = 'DaHoanTien';
 
     public const TRANG_THAI_THANH_TOAN = [
-        self::TT_CHUA_THANH_TOAN,
-        self::TT_CHO_XAC_NHAN_CK,
-        self::TT_DA_THANH_TOAN,
+        self::TT_PENDING,
+        self::TT_PENDING_VERIFY,
+        self::TT_PAID,
         self::TT_CAN_HOAN_TIEN,
         self::TT_DA_HOAN_TIEN,
+    ];
+
+    public const TRANG_THAI_TINH_DOANH_THU = [
+        self::TT_PAID,
+        self::TT_CAN_HOAN_TIEN,
     ];
 
     // ===== Phí vận chuyển (server là nguồn sự thật duy nhất) =====
@@ -59,6 +71,9 @@ class DonHang extends Model
         'ThongTinGiamGia',
         'PhuongThucThanhToan',
         'TrangThaiThanhToan',
+        'payment_ref',
+        'paid_at',
+        'payment_reported_at',
         'DiaChiGiaoHang',
         'GhiChuGiaoHang',
         'TrangThai',
@@ -70,6 +85,8 @@ class DonHang extends Model
         'SoTienGiam' => 'decimal:2',
         'ThongTinGiamGia' => 'array',
         'NgayDat' => 'datetime',
+        'paid_at' => 'datetime',
+        'payment_reported_at' => 'datetime',
     ];
 
     public function khachHang()
@@ -129,7 +146,7 @@ class DonHang extends Model
 
     public function laDaThanhToan(): bool
     {
-        return $this->TrangThaiThanhToan === self::TT_DA_THANH_TOAN;
+        return $this->TrangThaiThanhToan === self::TT_PAID;
     }
 
     /**
@@ -179,9 +196,13 @@ class DonHang extends Model
     /**
      * Trạng thái thanh toán sau khi hủy: đơn đã thu tiền -> chuyển sang Cần hoàn tiền
      */
-    protected static function thanhToanKhiHuy(?string $current): ?string
+    protected static function thanhToanKhiHuy(?string $current, ?string $paymentRef): ?string
     {
-        return $current === self::TT_DA_THANH_TOAN ? self::TT_CAN_HOAN_TIEN : $current;
+        if ($current === self::TT_PAID && Str::startsWith((string) $paymentRef, 'MOCK-')) {
+            return self::TT_PENDING;
+        }
+
+        return $current === self::TT_PAID ? self::TT_CAN_HOAN_TIEN : $current;
     }
 
     // ================= NGHIỆP VỤ =================
@@ -206,7 +227,7 @@ class DonHang extends Model
 
             $order->hoanKhoVaVoucher();
             $order->TrangThai = self::DA_HUY;
-            $order->TrangThaiThanhToan = self::thanhToanKhiHuy($order->TrangThaiThanhToan);
+            $order->TrangThaiThanhToan = self::thanhToanKhiHuy($order->TrangThaiThanhToan, $order->payment_ref);
             $order->save();
 
             $this->dongBoTu($order);
@@ -254,10 +275,22 @@ class DonHang extends Model
         DB::transaction(function () use ($newStatus, $paymentStatus) {
             $order = $this->khoaBanGhi();
             $oldStatus = $order->trangThaiChuan() ?? self::CHO_DUYET;
-            $oldPayment = $order->TrangThaiThanhToan ?? self::TT_CHUA_THANH_TOAN;
+            $oldPayment = $order->TrangThaiThanhToan ?? self::TT_PENDING;
 
             if ($oldStatus !== $newStatus && ! self::chuyenTrangThaiHopLe($oldStatus, $newStatus)) {
                 throw new \RuntimeException("Không thể chuyển đơn hàng từ '{$oldStatus}' sang '{$newStatus}'.");
+            }
+
+            $refundStatuses = [self::TT_CAN_HOAN_TIEN, self::TT_DA_HOAN_TIEN];
+            $isAllowedRefundUpdate = $newStatus === self::DA_HUY
+                && in_array($paymentStatus, $refundStatuses, true);
+            if ($paymentStatus !== null && $paymentStatus !== $oldPayment && ! $isAllowedRefundUpdate) {
+                throw new \RuntimeException('Dùng luồng xác nhận hoặc hoàn tiền tương ứng để thay đổi trạng thái thanh toán.');
+            }
+            if ($order->PhuongThucThanhToan === 'VIETQR'
+                && $newStatus === self::DA_GIAO
+                && $oldPayment !== self::TT_PAID) {
+                throw new \RuntimeException('Cần xác nhận đã nhận tiền VietQR trước khi hoàn tất giao hàng.');
             }
 
             // 1. Hủy: hoàn kho & voucher
@@ -287,7 +320,16 @@ class DonHang extends Model
             }
 
             $order->TrangThai = $newStatus;
-            $order->TrangThaiThanhToan = self::xacDinhThanhToan($oldStatus, $newStatus, $oldPayment, $paymentStatus);
+            $order->TrangThaiThanhToan = self::xacDinhThanhToan(
+                $oldStatus,
+                $newStatus,
+                $oldPayment,
+                $paymentStatus,
+                $order->payment_ref
+            );
+            if ($order->TrangThaiThanhToan === self::TT_PAID && ! $order->paid_at) {
+                $order->paid_at = now();
+            }
             $order->save();
 
             $this->dongBoTu($order);
@@ -297,21 +339,29 @@ class DonHang extends Model
     /**
      * Quy tắc trạng thái thanh toán theo trạng thái đơn
      */
-    protected static function xacDinhThanhToan(string $oldStatus, string $newStatus, string $oldPayment, ?string $input): string
-    {
+    protected static function xacDinhThanhToan(
+        string $oldStatus,
+        string $newStatus,
+        string $oldPayment,
+        ?string $input,
+        ?string $paymentRef
+    ): string {
         $p = $input ?? $oldPayment;
         $refundStates = [self::TT_CAN_HOAN_TIEN, self::TT_DA_HOAN_TIEN];
 
         // Đã giao = đã thu tiền (COD bưu tá thu / CK đã nhận)
         if ($newStatus === self::DA_GIAO) {
-            return self::TT_DA_THANH_TOAN;
+            return self::TT_PAID;
         }
 
         if ($newStatus === self::DA_HUY) {
+            if ($oldPayment === self::TT_PAID && Str::startsWith((string) $paymentRef, 'MOCK-')) {
+                return self::TT_PENDING;
+            }
             if ($oldPayment === self::TT_DA_HOAN_TIEN) {
                 return self::TT_DA_HOAN_TIEN; // Đã trả tiền cho khách thì không quay lại được
             }
-            if ($p === self::TT_DA_THANH_TOAN || ($oldStatus !== self::DA_HUY && $oldPayment === self::TT_DA_THANH_TOAN)) {
+            if ($p === self::TT_PAID || ($oldStatus !== self::DA_HUY && $oldPayment === self::TT_PAID)) {
                 return self::TT_CAN_HOAN_TIEN;
             }
             if ($oldPayment === self::TT_CAN_HOAN_TIEN && ! in_array($p, $refundStates, true)) {
@@ -324,7 +374,7 @@ class DonHang extends Model
         // Đơn đang hoạt động
         if (in_array($p, $refundStates, true)) {
             if ($oldPayment === self::TT_CAN_HOAN_TIEN) {
-                return self::TT_DA_THANH_TOAN; // Khôi phục đơn chưa hoàn tiền -> tiền khách vẫn ở shop
+                return self::TT_PAID; // Khôi phục đơn chưa hoàn tiền -> tiền khách vẫn ở shop
             }
             throw new \RuntimeException('Chỉ đơn đã hủy mới có trạng thái hoàn tiền.');
         }
