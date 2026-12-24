@@ -24,6 +24,16 @@ class User extends Authenticatable
         'remember_token',
     ];
 
+    protected static function booted(): void
+    {
+        static::deleting(function (self $user) {
+            $kh = $user->khachHang;
+            if ($kh && $kh->donHangs()->exists()) {
+                throw new \RuntimeException('Không thể xóa tài khoản đã phát sinh đơn hàng để bảo toàn lịch sử doanh thu.');
+            }
+        });
+    }
+
     /**
      * Override default password column name for authentication.
      */

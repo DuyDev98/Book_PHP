@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\ChiTietGioHang;
+use App\Models\DonHang;
 use App\Models\GioHang;
 use App\Models\KhachHang;
 use App\Models\Sach;
@@ -16,7 +17,7 @@ class CartController extends Controller
         $user = Auth::user();
         $khachHang = $user->khachHang;
 
-        if (!$khachHang) {
+        if (! $khachHang) {
             $khachHang = KhachHang::create([
                 'Username' => $user->Username,
                 'HoTen' => $user->Username,
@@ -46,7 +47,7 @@ class CartController extends Controller
             }
         }
 
-        $shippingFee = ($subtotal >= 300000 || $subtotal == 0) ? 0 : 30000;
+        $shippingFee = ($subtotal == 0) ? 0 : DonHang::tinhPhiVanChuyen($subtotal);
         $total = $subtotal + $shippingFee;
 
         return view('client.cart.index', compact('gioHang', 'items', 'subtotal', 'shippingFee', 'total'));

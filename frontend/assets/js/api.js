@@ -1,7 +1,46 @@
 /**
  * API Client wrapper cho Bookstore Hệ thống RESTful API
+ * Tự động nhận diện môi trường:
+ * - Local start_bookstore.bat (port 3000 + backend 8000)
+ * - Docker Compose (Nginx reverse proxy /api)
+ * - Production Cloudflare Workers Static Assets -> Render API URL
+ * Hỗ trợ ghi đè nhanh qua query string: ?api=https://your-api.onrender.com/api (reset bằng ?api=reset)
  */
-const API_BASE_URL = 'http://127.0.0.1:8000/api';
+const CONFIGURED_API_BASE_URL = "";
+
+const API_BASE_URL = (() => {
+    try {
+        const params = new URLSearchParams(window.location.search);
+        const queryApi = params.get('api');
+        if (queryApi === 'reset') {
+            localStorage.removeItem('bookstore_api_base_url');
+        } else if (queryApi && /^https?:\/\//i.test(queryApi)) {
+            const normalized = queryApi.replace(/\/+$/, '');
+            localStorage.setItem('bookstore_api_base_url', normalized);
+            return normalized;
+        }
+        const savedApi = localStorage.getItem('bookstore_api_base_url');
+        if (savedApi && /^https?:\/\//i.test(savedApi)) {
+            return savedApi.replace(/\/+$/, '');
+        }
+    } catch (e) {
+        // Ignore storage/URL parsing errors
+    }
+
+    if (CONFIGURED_API_BASE_URL) {
+        return CONFIGURED_API_BASE_URL.replace(/\/+$/, '');
+    }
+
+    const { protocol, hostname, port, origin } = window.location;
+    if (port === '8000') {
+        return `${origin}/api`;
+    }
+    if (hostname === 'localhost' || hostname === '127.0.0.1') {
+        const proto = protocol === 'https:' ? 'https:' : 'http:';
+        return `${proto}//${hostname}:8000/api`;
+    }
+    return `${origin}/api`;
+})();
 
 const api = {
     getToken() {
@@ -10,13 +49,17 @@ const api = {
 
     getUser() {
         const u = localStorage.getItem('bookstore_user');
-        return u ? JSON.parse(u) : null;
+        try {
+            return u ? JSON.parse(u) : null;
+        } catch (e) {
+            return null;
+        }
     },
 
     setAuth(user, token, role) {
         localStorage.setItem('bookstore_user', JSON.stringify(user));
         localStorage.setItem('bookstore_token', token);
-        localStorage.setItem('bookstore_role', role);
+        localStorage.setItem('bookstore_role', role || (user && user.VaiTro) || 'customer');
     },
 
     clearAuth() {
@@ -34,7 +77,6 @@ const api = {
             headers['Authorization'] = `Bearer ${token}`;
         }
 
-        // Nếu không phải FormData thì gắn Content-Type JSON
         if (!(options.body instanceof FormData)) {
             headers['Content-Type'] = 'application/json';
             headers['Accept'] = 'application/json';
@@ -49,10 +91,16 @@ const api = {
             const data = await res.json().catch(() => ({}));
 
             if (!res.ok) {
-                // Token hết hạn hoặc không hợp lệ
                 if (res.status === 401) {
                     this.clearAuth();
-                    if (window.location.pathname.includes('/admin/') || window.location.pathname.includes('profile') || window.location.pathname.includes('orders')) {
+                    const path = window.location.pathname;
+                    if (
+                        path.includes('/admin/') ||
+                        path.includes('profile') ||
+                        path.includes('orders') ||
+                        path.includes('checkout') ||
+                        path.includes('wishlist')
+                    ) {
                         window.location.href = '/login.html';
                     }
                 }

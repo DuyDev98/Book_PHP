@@ -8,10 +8,12 @@ use App\Models\DanhMuc;
 use App\Models\DonHang;
 use App\Models\KhachHang;
 use App\Models\LoaiSach;
+use App\Models\MaGiamGia;
 use App\Models\NhaXuatBan;
 use App\Models\Sach;
 use App\Models\TacGia;
 use App\Models\User;
+use App\Models\YeuThich;
 use Carbon\Carbon;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Facades\Hash;
@@ -195,10 +197,11 @@ class DatabaseSeeder extends Seeder
             $createdBooks[] = $book;
         }
 
-        // 7. BÌNH LUẬN MẪU
+        // 7. BÌNH LUẬN MẪU (Kèm đánh giá sao thực tế)
         BinhLuan::create([
             'MaKH' => $kh1->MaKH,
             'MaSach' => $createdBooks[0]->MaSach,
+            'SoSao' => 5,
             'NoiDung' => 'Sách rất hay và cảm động, đọc xong như được trở về tuổi thơ!',
             'NgayBinhLuan' => Carbon::now()->subDays(2),
             'TrangThai' => 'approved',
@@ -207,6 +210,7 @@ class DatabaseSeeder extends Seeder
         BinhLuan::create([
             'MaKH' => $kh2->MaKH,
             'MaSach' => $createdBooks[2]->MaSach,
+            'SoSao' => 5,
             'NoiDung' => 'Cuốn sách ai cũng nên đọc ít nhất một lần trong đời. Giao hàng rất nhanh!',
             'NgayBinhLuan' => Carbon::now()->subDay(),
             'TrangThai' => 'approved',
@@ -215,10 +219,64 @@ class DatabaseSeeder extends Seeder
         BinhLuan::create([
             'MaKH' => $kh1->MaKH,
             'MaSach' => $createdBooks[3]->MaSach,
+            'SoSao' => 4,
             'NoiDung' => 'Sách Clean Code in đẹp, nội dung lập trình rất bổ ích cho sinh viên IT.',
             'NgayBinhLuan' => Carbon::now(),
             'TrangThai' => 'pending', // Chờ duyệt
         ]);
+
+        // 7B. MÃ GIẢM GIÁ (VOUCHER) THỰC TẾ
+        MaGiamGia::updateOrCreate(
+            ['Code' => 'BOOK2026'],
+            [
+                'MoTa' => 'Tuần Lễ Tri Thức - Giảm 30.000đ cho đơn từ 299.000đ',
+                'LoaiGiam' => 'fixed',
+                'GiaTriGiam' => 30000,
+                'GiamToiDa' => null,
+                'DonToiThieu' => 299000,
+                'SoLuong' => 200,
+                'DaSuDung' => 5,
+                'NgayBatDau' => Carbon::now()->subMonth(),
+                'NgayKetThuc' => Carbon::now()->addYear(),
+                'TrangThai' => true,
+            ]
+        );
+
+        MaGiamGia::updateOrCreate(
+            ['Code' => 'WELCOME10'],
+            [
+                'MoTa' => 'Ưu đãi bạn đọc mới - Giảm 10% (tối đa 50.000đ) đơn từ 150.000đ',
+                'LoaiGiam' => 'percent',
+                'GiaTriGiam' => 10,
+                'GiamToiDa' => 50000,
+                'DonToiThieu' => 150000,
+                'SoLuong' => 500,
+                'DaSuDung' => 12,
+                'NgayBatDau' => Carbon::now()->subMonth(),
+                'NgayKetThuc' => Carbon::now()->addYear(),
+                'TrangThai' => true,
+            ]
+        );
+
+        MaGiamGia::updateOrCreate(
+            ['Code' => 'VIP50K'],
+            [
+                'MoTa' => 'Tri ân độc giả VIP - Giảm ngay 50.000đ cho đơn từ 500.000đ',
+                'LoaiGiam' => 'fixed',
+                'GiaTriGiam' => 50000,
+                'GiamToiDa' => null,
+                'DonToiThieu' => 500000,
+                'SoLuong' => 100,
+                'DaSuDung' => 2,
+                'NgayBatDau' => Carbon::now()->subMonth(),
+                'NgayKetThuc' => Carbon::now()->addYear(),
+                'TrangThai' => true,
+            ]
+        );
+
+        // 7C. TỦ SÁCH YÊU THÍCH MẪU
+        YeuThich::firstOrCreate(['MaKH' => $kh1->MaKH, 'MaSach' => $createdBooks[1]->MaSach]);
+        YeuThich::firstOrCreate(['MaKH' => $kh1->MaKH, 'MaSach' => $createdBooks[3]->MaSach]);
 
         // 8. ĐƠN HÀNG MẪU (Để Dashboard có doanh thu & biểu đồ 7 ngày hiển thị ngay)
         // Đơn 1: Đã giao 2 ngày trước (Được tính vào doanh thu)
@@ -227,6 +285,8 @@ class DatabaseSeeder extends Seeder
             'NgayDat' => Carbon::now()->subDays(2),
             'TongTien' => 174000,
             'PhiVanChuyen' => 30000,
+            'PhuongThucThanhToan' => 'COD',
+            'TrangThaiThanhToan' => 'DaThanhToan',
             'DiaChiGiaoHang' => 'Số 123 Đường Cầu Giấy, Hà Nội',
             'GhiChuGiaoHang' => 'Giao trong giờ hành chính',
             'TrangThai' => 'Đã giao',
@@ -244,6 +304,8 @@ class DatabaseSeeder extends Seeder
             'NgayDat' => Carbon::now(),
             'TongTien' => 318000,
             'PhiVanChuyen' => 30000,
+            'PhuongThucThanhToan' => 'VIETQR',
+            'TrangThaiThanhToan' => 'DaThanhToan',
             'DiaChiGiaoHang' => 'Số 456 Nguyễn Huệ, Quận 1, TP.HCM',
             'GhiChuGiaoHang' => 'Gọi trước khi giao',
             'TrangThai' => 'Đã giao',
@@ -261,6 +323,8 @@ class DatabaseSeeder extends Seeder
             'NgayDat' => Carbon::now(),
             'TongTien' => 117500,
             'PhiVanChuyen' => 30000,
+            'PhuongThucThanhToan' => 'COD',
+            'TrangThaiThanhToan' => 'DaThanhToan',
             'DiaChiGiaoHang' => 'Số 123 Đường Cầu Giấy, Hà Nội',
             'GhiChuGiaoHang' => 'Giao hàng cẩn thận giúp mình nhé',
             'TrangThai' => 'ChoDuyet',
@@ -270,6 +334,12 @@ class DatabaseSeeder extends Seeder
             'MaSach' => $createdBooks[5]->MaSach,
             'SoLuong' => 1,
             'DonGia' => 87500,
+        ]);
+
+        // 9. Nạp thêm dữ liệu demo mở rộng & bộ dữ liệu thực tế quy mô lớn
+        $this->call([
+            ExtraDemoSeeder::class,
+            RealisticFakeDataSeeder::class,
         ]);
     }
 }

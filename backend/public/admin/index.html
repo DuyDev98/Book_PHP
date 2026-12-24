@@ -54,6 +54,16 @@
                 </a>
             </li>
             <li class="nav-item">
+                <a class="nav-link" href="/admin/coupons.html">
+                    <i class="bi bi-ticket-perforated"></i> Quản Lý Mã Giảm Giá
+                </a>
+            </li>
+            <li class="nav-item">
+                <a class="nav-link" href="/admin/customers.html">
+                    <i class="bi bi-people"></i> Quản Lý Khách Hàng
+                </a>
+            </li>
+            <li class="nav-item">
                 <a class="nav-link" href="/admin/comments.html">
                     <i class="bi bi-chat-dots"></i> Kiểm Duyệt Bình Luận
                 </a>
@@ -171,28 +181,45 @@
                 </div>
             </div>
 
-            <!-- Recent Orders Table -->
-            <div class="card shadow-sm border-0 rounded-4 overflow-hidden">
-                <div class="card-header bg-white p-3 d-flex justify-content-between align-items-center">
-                    <h6 class="fw-bold m-0"><i class="bi bi-clock-history me-2 text-primary"></i>Đơn Đặt Hàng Mới Nhất</h6>
-                    <a href="/admin/orders.html" class="btn btn-sm btn-outline-primary">Xem tất cả đơn hàng</a>
+            <!-- Top Best Sellers & Recent Orders Row -->
+            <div class="row g-4">
+                <!-- Top 5 Sách Bán Chạy -->
+                <div class="col-lg-5">
+                    <div class="card shadow-sm border-0 rounded-4 overflow-hidden h-100">
+                        <div class="card-header bg-white p-3 d-flex justify-content-between align-items-center">
+                            <h6 class="fw-bold m-0"><i class="bi bi-trophy-fill me-2 text-warning"></i>Top 5 Sách Bán Chạy (Đã Giao)</h6>
+                            <a href="/admin/books.html" class="btn btn-sm btn-outline-secondary">Kho sách</a>
+                        </div>
+                        <div class="card-body p-3" id="bestSellersList">
+                            <div class="text-center py-3 text-muted">Đang tải thống kê...</div>
+                        </div>
+                    </div>
                 </div>
-                <div class="table-responsive">
-                    <table class="table align-middle table-hover mb-0">
-                        <thead class="table-light">
-                            <tr>
-                                <th>Mã Đơn</th>
-                                <th>Khách Hàng</th>
-                                <th>Ngày Đặt</th>
-                                <th>Tổng Tiền</th>
-                                <th>Trạng Thái</th>
-                                <th>Thao Tác</th>
-                            </tr>
-                        </thead>
-                        <tbody id="recentOrdersTable">
-                            <tr><td colspan="6" class="text-center py-3 text-muted">Đang tải đơn hàng...</td></tr>
-                        </tbody>
-                    </table>
+
+                <!-- Recent Orders Table -->
+                <div class="col-lg-7">
+                    <div class="card shadow-sm border-0 rounded-4 overflow-hidden h-100">
+                        <div class="card-header bg-white p-3 d-flex justify-content-between align-items-center">
+                            <h6 class="fw-bold m-0"><i class="bi bi-clock-history me-2 text-primary"></i>Đơn Đặt Hàng Mới Nhất</h6>
+                            <a href="/admin/orders.html" class="btn btn-sm btn-outline-primary">Xem tất cả</a>
+                        </div>
+                        <div class="table-responsive">
+                            <table class="table align-middle table-hover mb-0">
+                                <thead class="table-light">
+                                    <tr>
+                                        <th>Mã Đơn</th>
+                                        <th>Khách Hàng</th>
+                                        <th>Tổng Tiền</th>
+                                        <th>Trạng Thái</th>
+                                        <th></th>
+                                    </tr>
+                                </thead>
+                                <tbody id="recentOrdersTable">
+                                    <tr><td colspan="5" class="text-center py-3 text-muted">Đang tải đơn hàng...</td></tr>
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
                 </div>
             </div>
         </main>
@@ -235,7 +262,7 @@
         let cachedDashboardData = null;
 
         function checkAdminAuth() {
-            const role = localStorage.getItem('bookstore_role');
+            const role = (localStorage.getItem('bookstore_role') || '').toLowerCase();
             if (!api.getToken() || role !== 'admin') {
                 Swal.fire({
                     icon: 'error',
@@ -274,7 +301,8 @@
                     // 3. Cảnh báo sắp hết hàng
                     renderLowStock(d.lowStockBooks);
 
-                    // 4. Đơn hàng gần nhất
+                    // 4. Top sách bán chạy & Đơn hàng gần nhất
+                    renderBestSellers(d.bestSellers);
                     renderRecentOrders(d.recentOrders);
                 }
             } catch (err) {
@@ -337,20 +365,50 @@
             `).join('');
         }
 
+        function renderBestSellers(items) {
+            const box = document.getElementById('bestSellersList');
+            if (!box) return;
+            if (!items || items.length === 0) {
+                box.innerHTML = '<div class="text-center py-4 text-muted">Chưa có dữ liệu sách bán chạy từ đơn Đã giao.</div>';
+                return;
+            }
+            box.innerHTML = items.map((item, idx) => {
+                const b = item.sach || {};
+                const rankColors = ['bg-warning text-dark', 'bg-secondary text-white', 'bg-danger-subtle text-danger', 'bg-light text-dark border', 'bg-light text-dark border'];
+                return `
+                    <div class="d-flex align-items-center justify-content-between py-2 ${idx < items.length - 1 ? 'border-bottom' : ''}">
+                        <div class="d-flex align-items-center gap-2" style="max-width: 72%;">
+                            <span class="badge rounded-pill ${rankColors[idx] || 'bg-light text-dark'}" style="width: 28px;">#${idx + 1}</span>
+                            <div class="text-truncate">
+                                <div class="fw-semibold text-dark small text-truncate" title="${escapeHtml(b.TenSach || '')}">${escapeHtml(b.TenSach || 'Sách #' + item.MaSach)}</div>
+                                <small class="text-muted">${escapeHtml(b.tac_gia ? b.tac_gia.TenTG : '')}</small>
+                            </div>
+                        </div>
+                        <div class="text-end">
+                            <span class="badge bg-success-subtle text-success fw-bold">${item.total_sold} cuốn</span>
+                            ${item.total_revenue ? `<small class="d-block text-muted" style="font-size:0.72rem;">${formatMoney(item.total_revenue)}</small>` : ''}
+                        </div>
+                    </div>
+                `;
+            }).join('');
+        }
+
         function renderRecentOrders(orders) {
             const tbody = document.getElementById('recentOrdersTable');
             if (!orders || orders.length === 0) {
-                tbody.innerHTML = '<tr><td colspan="6" class="text-center py-3 text-muted">Chưa có đơn hàng nào.</td></tr>';
+                tbody.innerHTML = '<tr><td colspan="5" class="text-center py-3 text-muted">Chưa có đơn hàng nào.</td></tr>';
                 return;
             }
 
             tbody.innerHTML = orders.map(o => `
                 <tr>
                     <td class="fw-bold text-primary">#${o.MaDH}</td>
-                    <td>${o.khach_hang ? o.khach_hang.HoTen : 'Khách vãng lai'}</td>
-                    <td><small>${formatDate(o.NgayDat)}</small></td>
+                    <td>
+                        <div class="fw-semibold small">${escapeHtml(o.khach_hang ? o.khach_hang.HoTen : 'Khách vãng lai')}</div>
+                        <small class="text-muted" style="font-size:0.75rem;">${formatDate(o.NgayDat)}</small>
+                    </td>
                     <td class="fw-bold text-danger">${formatMoney(o.TongTien)}</td>
-                    <td><span class="badge badge-status badge-${o.TrangThai.replace(/\s+/g, '')}">${o.TrangThai}</span></td>
+                    <td><span class="badge badge-status badge-${o.TrangThai.replace(/\s+/g, '')}">${escapeHtml(o.TrangThai)}</span></td>
                     <td>
                         <a href="/admin/orders.html?search=${o.MaDH}" class="btn btn-sm btn-outline-secondary">
                             <i class="bi bi-eye"></i>

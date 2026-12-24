@@ -16,7 +16,7 @@ class CartController extends Controller
     private function getOrCreateCart($user)
     {
         $khachHang = $user->khachHang;
-        if (!$khachHang) {
+        if (! $khachHang) {
             return null;
         }
 
@@ -34,7 +34,7 @@ class CartController extends Controller
     public function index(Request $request)
     {
         $cart = $this->getOrCreateCart($request->user());
-        if (!$cart) {
+        if (! $cart) {
             return response()->json([
                 'success' => true,
                 'data' => [
@@ -55,7 +55,7 @@ class CartController extends Controller
 
         $formattedItems = $items->map(function ($item) use (&$totalAmount, &$totalItems) {
             $sach = $item->sach;
-            $price = $sach ? ($sach->IsSale && $sach->GiaSale ? (float) $sach->GiaSale : (float) $sach->GiaBan) : 0;
+            $price = $sach ? $sach->gia_hien_hanh : 0;
             $subtotal = $price * $item->SoLuong;
 
             $totalAmount += $subtotal;
@@ -102,12 +102,12 @@ class CartController extends Controller
         if ($sach->SoLuongTon < $soLuong) {
             return response()->json([
                 'success' => false,
-                'message' => 'Số lượng tồn kho không đủ (Hiện có ' . $sach->SoLuongTon . ' cuốn).',
+                'message' => 'Số lượng tồn kho không đủ (Hiện có '.$sach->SoLuongTon.' cuốn).',
             ], 400);
         }
 
         $cart = $this->getOrCreateCart($request->user());
-        if (!$cart) {
+        if (! $cart) {
             return response()->json([
                 'success' => false,
                 'message' => 'Tài khoản quản trị viên hoặc tài khoản chưa liên kết khách hàng không thể mua hàng.',
@@ -123,7 +123,7 @@ class CartController extends Controller
             if ($sach->SoLuongTon < $newQuantity) {
                 return response()->json([
                     'success' => false,
-                    'message' => 'Tổng số lượng trong giỏ vượt quá tồn kho (Còn lại: ' . $sach->SoLuongTon . ').',
+                    'message' => 'Tổng số lượng trong giỏ vượt quá tồn kho (Còn lại: '.$sach->SoLuongTon.').',
                 ], 400);
             }
             ChiTietGioHang::where('MaGioHang', $cart->MaGioHang)
@@ -154,7 +154,7 @@ class CartController extends Controller
         ]);
 
         $cart = $this->getOrCreateCart($request->user());
-        if (!$cart) {
+        if (! $cart) {
             return response()->json([
                 'success' => false,
                 'message' => 'Không tìm thấy giỏ hàng cho tài khoản này.',
@@ -166,7 +166,7 @@ class CartController extends Controller
         if ($sach->SoLuongTon < $request->SoLuong) {
             return response()->json([
                 'success' => false,
-                'message' => 'Số lượng tồn kho không đủ để đặt (Còn: ' . $sach->SoLuongTon . ').',
+                'message' => 'Số lượng tồn kho không đủ để đặt (Còn: '.$sach->SoLuongTon.').',
             ], 400);
         }
 
@@ -190,10 +190,11 @@ class CartController extends Controller
     public function removeItem(Request $request, $maSach)
     {
         $cart = $this->getOrCreateCart($request->user());
-
-        ChiTietGioHang::where('MaGioHang', $cart->MaGioHang)
-            ->where('MaSach', $maSach)
-            ->delete();
+        if ($cart) {
+            ChiTietGioHang::where('MaGioHang', $cart->MaGioHang)
+                ->where('MaSach', $maSach)
+                ->delete();
+        }
 
         return response()->json([
             'success' => true,
@@ -207,7 +208,9 @@ class CartController extends Controller
     public function clear(Request $request)
     {
         $cart = $this->getOrCreateCart($request->user());
-        ChiTietGioHang::where('MaGioHang', $cart->MaGioHang)->delete();
+        if ($cart) {
+            ChiTietGioHang::where('MaGioHang', $cart->MaGioHang)->delete();
+        }
 
         return response()->json([
             'success' => true,

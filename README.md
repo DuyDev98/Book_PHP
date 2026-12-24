@@ -21,23 +21,26 @@ bookPHP/
 │   ├── database/seeders/          # Seeder dữ liệu mẫu phong phú
 │   └── routes/api.php             # 46 API Endpoints
 ├── frontend/                 # Giao diện Web tĩnh gọi API không đồng bộ
-│   ├── index.html            # Trang chủ (Banner, Flash Sale, Sách mới)
-│   ├── books.html            # Danh sách sách, bộ lọc đa tầng & phân trang
-│   ├── book-detail.html      # Chi tiết sách, tồn kho, bình luận đánh giá
+│   ├── index.html            # Trang chủ (Banner, Flash Sale tồn kho thật, Voucher live, Sách mới)
+│   ├── books.html            # Danh sách sách, bộ lọc đa tầng (giá thực bán, loại bìa, còn hàng) & phân trang
+│   ├── book-detail.html      # Chi tiết sách, đánh giá 1-5 sao, nhãn Đã mua hàng, Sách liên quan, Mua ngay
+│   ├── wishlist.html         # Tủ sách yêu thích của khách hàng
 │   ├── cart.html             # Giỏ hàng mua sắm
-│   ├── checkout.html         # Đặt hàng thanh toán COD
-│   ├── orders.html           # Lịch sử đơn hàng & hủy đơn hoàn kho
-│   ├── login.html            # Đăng nhập & Đăng ký
-│   ├── profile.html          # Hồ sơ khách hàng
-│   ├── admin/                # Phân hệ Quản trị viên
-│   │   ├── index.html        # Dashboard, Biểu đồ Chart.js 7 ngày, Xuất Excel Doanh thu
-│   │   ├── books.html        # Quản lý Sách, Upload ảnh, Nhập hàng
-│   │   ├── categories.html   # Quản lý Danh mục phân cấp cha - con
+│   ├── checkout.html         # Đặt hàng COD & Quét mã VietQR động, áp dụng Mã giảm giá (Voucher)
+│   ├── orders.html           # Lịch sử đơn hàng, lọc trạng thái, hủy đơn hoàn kho, mua lại & in hóa đơn
+│   ├── login.html            # Đăng nhập, Đăng ký & Google Auth (Firebase)
+│   ├── profile.html          # Hồ sơ khách hàng & Đổi mật khẩu bảo mật
+│   ├── admin/                # Phân hệ Quản trị viên (10 trang bảo vệ quyền Admin)
+│   │   ├── index.html        # Dashboard, Biểu đồ Chart.js 7 ngày, Top 5 bán chạy, Xuất Excel Doanh thu
+│   │   ├── books.html        # Quản lý Sách, Upload ảnh / URL, Nhập hàng nhanh
+│   │   ├── categories.html   # Quản lý Danh mục phân cấp cha - con (chống vòng lặp)
 │   │   ├── booktypes.html    # Quản lý Định dạng & Loại sách (Bìa mềm, Bìa cứng,...)
 │   │   ├── authors.html      # Quản lý Tác giả
 │   │   ├── publishers.html   # Quản lý Nhà xuất bản
-│   │   ├── orders.html       # Quản lý & duyệt đơn hàng, Xuất Excel đơn hàng
-│   │   └── comments.html     # Kiểm duyệt bình luận độc giả
+│   │   ├── orders.html       # Quản lý & duyệt đơn, xác nhận TT VietQR, In phiếu giao hàng, Xuất Excel
+│   │   ├── coupons.html      # Quản lý Mã giảm giá / Voucher khuyến mãi (BOOK2026, WELCOME10,...)
+│   │   ├── customers.html    # Quản lý Hồ sơ & Lịch sử chi tiêu Khách hàng
+│   │   └── comments.html     # Kiểm duyệt bình luận & lọc theo đánh giá sao
 │   └── assets/               # CSS, JS (api.js, common.js)
 ├── start_bookstore.bat       # Script khởi động 1-click toàn bộ hệ thống
 └── TaiLieu/                  # Hồ sơ báo cáo môn học hiện có
@@ -79,6 +82,15 @@ Toàn bộ 11 bảng được thiết kế chuẩn hóa 3NF trong CSDL MySQL `bo
    - Khi xóa một thực thể đang có sách liên kết, hệ thống cảnh báo cụ thể số lượng sách ảnh hưởng để tránh thao tác nhầm lẫn.
 5. **Lưu trữ Hình ảnh (Cloudinary & Local Storage):**
    - Cung cấp sẵn Service kết nối Cloudinary CDN qua API Key hoặc fallback tự động lưu an toàn trong máy chủ (`storage/app/public/uploads`).
+6. **Xác thực Đăng nhập Google qua Firebase Authentication (Xác thực Token bảo mật):**
+   - Hỗ trợ đăng nhập nhanh 1-click bằng tài khoản Google (OAuth 2.0 qua Firebase Auth, xác thực `idToken` trực tiếp qua Google Identity Toolkit).
+   - Tự động nhận diện và đồng bộ thông tin khách hàng (Email, Họ tên), cấp Sanctum Token bảo mật cho phiên làm việc.
+7. **Mã Giảm Giá (Voucher / Coupon) & Thanh Toán Chuyển Khoản VietQR 24/7:**
+   - Hỗ trợ mã giảm giá theo số tiền cố định hoặc theo `%` có trần tối đa và điều kiện đơn tối thiểu (`BOOK2026`, `WELCOME10`, `VIP50K`, `SVIT20`); tự động hoàn trả lượt voucher khi đơn bị hủy.
+   - Hỗ trợ song song thanh toán **COD** và **Quét mã VietQR tự động** đúng số tiền & nội dung đơn hàng, kèm tính năng **In hóa đơn / Phiếu giao hàng** và **Mua lại đơn cũ**.
+8. **Đánh Giá 1–5 Sao, Huy Hiệu "Đã Mua Hàng" & Tủ Sách Yêu Thích (Wishlist):**
+   - Tính điểm sao trung bình & tổng lượt bán thực tế trên từng đầu sách; tự động gắn nhãn **"Đã mua hàng"** cho nhận xét từ độc giả đã mua cuốn sách đó.
+   - Hỗ trợ lưu sách vào **Tủ sách yêu thích** và gợi ý **Sách liên quan cùng thể loại**.
 
 ---
 
@@ -97,3 +109,51 @@ Toàn bộ 11 bảng được thiết kế chuẩn hóa 3NF trong CSDL MySQL `bo
 | **Khách hàng 2** | `khachhang2` | `123456` | Mua sách, Quản lý hồ sơ cá nhân |
 
 *(Có hỗ trợ nút 1-click tự động điền tài khoản tại trang [login.html](file:///A:/bookPHP/frontend/login.html)).*
+
+---
+
+## 5. TRIỂN KHAI DOCKER & CI/CD MIỄN PHÍ
+
+### A. Chạy local trọn bộ bằng Docker Compose (1 lệnh)
+Mở **Docker Desktop**, sau đó tại thư mục gốc dự án chạy:
+
+```bash
+docker compose up -d --build
+```
+
+- **Website Khách Hàng:** `http://localhost:3000` (Nginx tự proxy `/api` & `/storage` sang backend)
+- **Trang Quản Trị Admin:** `http://localhost:3000/admin/index.html`
+- **Backend REST API:** `http://localhost:8000/api` (healthcheck: `/up`)
+- **MySQL 8.4 (Docker):** cổng host `3307` (tránh xung đột với MySQL local cổng `3306`) — tự động `migrate` và `seed` lần đầu tiên.
+
+Nếu muốn chia sẻ nhanh link HTTPS miễn phí từ máy local qua **Cloudflare Tunnel** (thay `ngrok`):
+
+```bash
+docker compose --profile tunnel up -d
+docker compose logs -f cloudflared
+```
+
+---
+
+### B. Deploy Online 24/7 Miễn Phí (Cloudflare + Render + TiDB Cloud)
+
+1. **Database — TiDB Cloud Starter (Free, tương thích MySQL, không cần thẻ):**
+   - Tạo cluster Starter mới (chọn region Singapore), lấy `DB_HOST`, `DB_PORT` (`4000`), `DB_DATABASE`, `DB_USERNAME`, `DB_PASSWORD`.
+2. **Backend API — Render.com (Free Docker Web Service):**
+   - Vào **Render → New → Blueprint**, chọn repo `DuyDev98/Book_PHP` (Render tự đọc [render.yaml](file:///A:/bookPHP/render.yaml)).
+   - Điền các biến môi trường còn thiếu: `APP_KEY` (lấy bằng `php artisan key:generate --show`), `APP_URL`, thông tin `DB_*` từ TiDB Cloud, và `CLOUDINARY_*` (khuyến nghị để ảnh upload không mất khi container ngủ/restart).
+   - Lưu ý: Render Free sẽ tự ngủ sau 15 phút không có truy cập; lần mở đầu tiên đợi khoảng 30–60 giây.
+3. **Frontend — Cloudflare Workers Static Assets (Free `*.workers.dev`):**
+   - Dự án đã có sẵn [wrangler.jsonc](file:///A:/bookPHP/wrangler.jsonc) trỏ vào `./frontend`.
+   - Cấu hình **GitHub Secrets** (`Settings → Secrets and variables → Actions`) để CI/CD tự động deploy khi push lên `main`:
+     - `API_BASE_URL`: URL API Render (ví dụ `https://bookstore-api.onrender.com/api`)
+     - `CLOUDFLARE_API_TOKEN`: API token có quyền Workers Scripts Edit
+     - `CLOUDFLARE_ACCOUNT_ID`: Account ID trên Cloudflare Dashboard
+     - `RENDER_DEPLOY_HOOK_URL` *(tùy chọn)*: Deploy hook từ Render để CI/CD chỉ trigger deploy sau khi test pass.
+   - Ngoài ra có thể ghi đè API nhanh trên trình duyệt bằng query: `https://<ten-site>.workers.dev/?api=https://bookstore-api.onrender.com/api` (reset bằng `?api=reset`).
+
+### C. Luồng CI/CD ([.github/workflows/ci-cd.yml](file:///A:/bookPHP/.github/workflows/ci-cd.yml))
+Mỗi khi `push` hoặc tạo Pull Request vào `main`:
+1. **`backend-test`:** Khởi tạo MySQL 8.4, cài Composer, chạy `migrate` + `seed`, kiểm tra code style (Pint) và chạy toàn bộ **PHPUnit**.
+2. **`docker-build`:** Build thử cả `backend/Dockerfile` và `docker/frontend.Dockerfile` với Buildx cache.
+3. **`deploy-frontend` & `deploy-backend`:** Tự động deploy lên Cloudflare & trigger Render (khi push lên `main` và đã cấu hình GitHub Secrets).

@@ -24,6 +24,8 @@
             <li class="nav-item"><a class="nav-link" href="/admin/authors.html"><i class="bi bi-person-lines-fill"></i> Quản Lý Tác Giả</a></li>
             <li class="nav-item"><a class="nav-link" href="/admin/publishers.html"><i class="bi bi-building"></i> Quản Lý NXB</a></li>
             <li class="nav-item"><a class="nav-link" href="/admin/orders.html"><i class="bi bi-receipt"></i> Quản Lý Đơn Hàng</a></li>
+            <li class="nav-item"><a class="nav-link" href="/admin/coupons.html"><i class="bi bi-ticket-perforated"></i> Quản Lý Mã Giảm Giá</a></li>
+            <li class="nav-item"><a class="nav-link" href="/admin/customers.html"><i class="bi bi-people"></i> Quản Lý Khách Hàng</a></li>
             <li class="nav-item"><a class="nav-link active" href="/admin/comments.html"><i class="bi bi-chat-dots"></i> Kiểm Duyệt Bình Luận</a></li>
             <li class="nav-item mt-4 border-top border-secondary pt-3"><a class="nav-link text-warning" href="/index.html"><i class="bi bi-shop"></i> Xem Trang Khách Hàng</a></li>
         </ul>
@@ -31,7 +33,7 @@
 
     <div class="admin-main">
         <header class="admin-topbar">
-            <h5 class="m-0 fw-bold"><i class="bi bi-chat-dots me-2 text-primary"></i>Kiểm Duyệt Bình Luận & Đánh Giá</h5>
+            <h5 class="m-0 fw-bold"><i class="bi bi-chat-dots me-2 text-primary"></i>Kiểm Duyệt Bình Luận & Đánh Giá Sao</h5>
         </header>
 
         <main class="admin-content">
@@ -46,6 +48,16 @@
                                 <option value="rejected">Bị từ chối (Rejected)</option>
                             </select>
                         </div>
+                        <div class="col-md-3">
+                            <select id="filterCommentRating" class="form-select" onchange="loadAdminComments(1)">
+                                <option value="">-- Mọi mức sao --</option>
+                                <option value="5">5 Sao (★★★★★)</option>
+                                <option value="4">4 Sao (★★★★☆)</option>
+                                <option value="3">3 Sao (★★★☆☆)</option>
+                                <option value="2">2 Sao (★★☆☆☆)</option>
+                                <option value="1">1 Sao (★☆☆☆☆)</option>
+                            </select>
+                        </div>
                     </div>
                 </div>
             </div>
@@ -58,6 +70,7 @@
                                 <th>Mã BL</th>
                                 <th>Sách</th>
                                 <th>Độc Giả</th>
+                                <th>Đánh Giá</th>
                                 <th>Nội Dung Bình Luận</th>
                                 <th>Thời Gian</th>
                                 <th>Trạng Thái</th>
@@ -65,7 +78,7 @@
                             </tr>
                         </thead>
                         <tbody id="commentsTableBody">
-                            <tr><td colspan="7" class="text-center py-4 text-muted">Đang tải bình luận...</td></tr>
+                            <tr><td colspan="8" class="text-center py-4 text-muted">Đang tải bình luận...</td></tr>
                         </tbody>
                     </table>
                 </div>
@@ -85,10 +98,12 @@
     <script>
         async function loadAdminComments(page = 1) {
             const status = document.getElementById('filterCommentStatus').value;
+            const rating = document.getElementById('filterCommentRating').value;
 
             try {
                 const res = await api.get('/admin/binhluan', {
                     status: status,
+                    rating: rating,
                     page: page,
                     per_page: 10
                 });
@@ -105,7 +120,7 @@
         function renderCommentsTable(comments) {
             const tbody = document.getElementById('commentsTableBody');
             if (!comments || comments.length === 0) {
-                tbody.innerHTML = '<tr><td colspan="7" class="text-center py-4 text-muted">Không có bình luận nào cần xử lý.</td></tr>';
+                tbody.innerHTML = '<tr><td colspan="8" class="text-center py-4 text-muted">Không có bình luận nào cần xử lý.</td></tr>';
                 return;
             }
 
@@ -113,22 +128,24 @@
                 let badge = '<span class="badge bg-warning text-dark">Chờ duyệt</span>';
                 if (c.TrangThai === 'approved') badge = '<span class="badge bg-success">Đã duyệt</span>';
                 if (c.TrangThai === 'rejected') badge = '<span class="badge bg-danger">Từ chối</span>';
+                const stars = c.SoSao || 5;
 
                 return `
                     <tr>
                         <td class="fw-bold text-primary">#${c.MaBL}</td>
                         <td>
-                            <strong class="text-dark d-block text-truncate" style="max-width: 180px;">${c.sach ? c.sach.TenSach : 'Sách ID ' + c.MaSach}</strong>
+                            <strong class="text-dark d-block text-truncate" style="max-width: 170px;" title="${escapeHtml(c.sach ? c.sach.TenSach : '')}">${escapeHtml(c.sach ? c.sach.TenSach : 'Sách #' + c.MaSach)}</strong>
                         </td>
                         <td>
-                            <strong>${c.khach_hang ? c.khach_hang.HoTen : 'Khách'}</strong>
+                            <strong>${escapeHtml(c.khach_hang ? c.khach_hang.HoTen : 'Khách')}</strong>
                         </td>
-                        <td style="max-width: 320px;">
-                            <p class="m-0 small text-secondary">${c.NoiDung}</p>
+                        <td class="text-nowrap small">${renderStarsHtml(stars)} <span class="text-muted">(${stars}/5)</span></td>
+                        <td style="max-width: 300px;">
+                            <p class="m-0 small text-secondary">${escapeHtml(c.NoiDung)}</p>
                         </td>
                         <td><small class="text-muted">${formatDate(c.NgayBinhLuan)}</small></td>
                         <td>${badge}</td>
-                        <td>
+                        <td class="text-nowrap">
                             ${c.TrangThai !== 'approved' ? `
                                 <button class="btn btn-sm btn-success me-1" title="Phê duyệt" onclick="changeCommentStatus(${c.MaBL}, 'approved')">
                                     <i class="bi bi-check-lg"></i>

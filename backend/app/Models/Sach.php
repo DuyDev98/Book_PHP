@@ -10,6 +10,7 @@ class Sach extends Model
     use HasFactory;
 
     protected $table = 'sach';
+
     protected $primaryKey = 'MaSach';
 
     protected $fillable = [
@@ -67,6 +68,30 @@ class Sach extends Model
         return $this->hasMany(ChiTietDonHang::class, 'MaSach', 'MaSach');
     }
 
+    public function yeuThichs()
+    {
+        return $this->hasMany(YeuThich::class, 'MaSach', 'MaSach');
+    }
+
+    /**
+     * Nạp kèm thống kê thực tế: điểm đánh giá sao trung bình, số lượt đánh giá đã duyệt và tổng số lượng đã bán (đơn Đã giao)
+     */
+    public function scopeWithStats($query)
+    {
+        return $query
+            ->withCount(['binhLuans as reviews_count' => function ($q) {
+                $q->where('TrangThai', 'approved');
+            }])
+            ->withAvg(['binhLuans as avg_rating' => function ($q) {
+                $q->where('TrangThai', 'approved');
+            }], 'SoSao')
+            ->withSum(['chiTietDonHangs as total_sold' => function ($q) {
+                $q->whereHas('donHang', function ($dq) {
+                    $dq->whereIn('TrangThai', ['Đã giao', 'DaGiao']);
+                });
+            }], 'SoLuong');
+    }
+
     /**
      * Tự động tính giá Sale dựa theo phần trăm giảm giá
      */
@@ -74,12 +99,13 @@ class Sach extends Model
     {
         if ($this->PhanTramGiamGia > 0) {
             $giaSale = $this->GiaBan * (100 - $this->PhanTramGiamGia) / 100;
-            $this->GiaSale = round($giaSale, 2);
+            $this->GiaSale = round($giaSale, 0);
             $this->IsSale = true;
         } else {
             $this->GiaSale = null;
             $this->IsSale = false;
         }
+
         return (float) ($this->GiaSale ?? $this->GiaBan);
     }
 
@@ -102,6 +128,7 @@ class Sach extends Model
         if (str_starts_with($this->AnhBia, 'http://') || str_starts_with($this->AnhBia, 'https://')) {
             return $this->AnhBia;
         }
+
         return asset($this->AnhBia);
     }
 

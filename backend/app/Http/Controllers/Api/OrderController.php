@@ -7,6 +7,8 @@ use App\Models\ChiTietDonHang;
 use App\Models\ChiTietGioHang;
 use App\Models\DonHang;
 use App\Models\GioHang;
+use App\Models\KhachHang;
+use App\Models\MaGiamGia;
 use App\Models\Sach;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -15,15 +17,15 @@ use Illuminate\Support\Facades\Validator;
 class OrderController extends Controller
 {
     /**
-     * Khách hàng đặt hàng (Checkout từ Giỏ hàng hoặc Mua ngay)
+     * Khách hàng đặt hàng (Checkout từ Giỏ hàng hoặc Mua ngay; hỗ trợ Mã giảm giá & Thanh toán COD/VietQR)
      */
     public function create(Request $request)
     {
         $user = $request->user();
         $khachHang = $user->khachHang;
 
-        if (!$khachHang) {
-            $khachHang = \App\Models\KhachHang::create([
+        if (! $khachHang) {
+            $khachHang = KhachHang::create([
                 'Username' => $user->Username,
                 'HoTen' => $user->Username,
                 'DiaChi' => $request->get('DiaChiGiaoHang', ''),
@@ -32,9 +34,10 @@ class OrderController extends Controller
 
         $validator = Validator::make($request->all(), [
             'DiaChiGiaoHang' => 'required|string|max:255',
-            'GhiChuGiaoHang' => 'nullable|string',
-            'PhiVanChuyen' => 'nullable|numeric|min:0',
-            // Danh sách items mua: nếu không gửi, lấy toàn bộ từ giỏ hàng
+            'GhiChuGiaoHang' => 'nullable|string|max:1000',
+            'MaGiamGia' => 'nullable|string|max:50',
+            'PhuongThucThanhToan' => 'nullable|string|in:COD,VIETQR',
+            'buy_now' => 'nullable|boolean',
             'items' => 'nullable|array',
             'items.*.MaSach' => 'required_with:items|exists:sach,MaSach',
             'items.*.SoLuong' => 'required_with:items|integer|min:1',
@@ -45,7 +48,7 @@ class OrderController extends Controller
         if ($validator->fails()) {
             return response()->json([
                 'success' => false,
-                'message' => 'Dữ liệu không hợp lệ.',
+                'message' => $validator->errors()->first() ?: 'Dữ liệu không hợp lệ.',
                 'errors' => $validator->errors(),
             ], 422);
         }
@@ -53,13 +56,13 @@ class OrderController extends Controller
         try {
             return DB::transaction(function () use ($request, $khachHang) {
                 $orderItems = [];
+                $isBuyNow = $request->boolean('buy_now', false);
 
                 if ($request->has('items') && count($request->items) > 0) {
                     $orderItems = $request->items;
                 } else {
-                    // Lấy từ giỏ hàng hiện tại
                     $cart = GioHang::where('MaKH', $khachHang->MaKH)->first();
-                    if (!$cart) {
+                    if (! $cart) {
                         throw new \Exception('Giỏ hàng của bạn đang trống.');
                     }
 
@@ -79,48 +82,84 @@ class OrderController extends Controller
                 $tongTienHang = 0;
                 $validatedItems = [];
 
-                // 1. Kiểm tra tồn kho và tính toán giá
-                foreach ($orderItems as $item) {
-                    // Khóa dòng để tránh race condition khi nhiều người mua cùng lúc
-                    $sach = Sach::where('MaSach', $item['MaSach'])->lockForUpdate()->first();
+                // Gộp các item trùng MaSach (nếu gửi trùng trong mảng items)
+                $mergedItems = [];
+                foreach ($orderItems as $it) {
+                    $ms = (int) $it['MaSach'];
+                    $sl = (int) $it['SoLuong'];
+                    $mergedItems[$ms] = ($mergedItems[$ms] ?? 0) + $sl;
+                }
 
-                    if (!$sach) {
-                        throw new \Exception("Không tìm thấy thông tin cuốn sách ID: {$item['MaSach']}.");
+                // 1. Kiểm tra tồn kho (lockForUpdate) và tính giá
+                foreach ($mergedItems as $maSach => $soLuong) {
+                    $sach = Sach::where('MaSach', $maSach)->lockForUpdate()->first();
+
+                    if (! $sach) {
+                        throw new \Exception("Không tìm thấy thông tin cuốn sách ID: {$maSach}.");
                     }
 
-                    if ($sach->SoLuongTon < $item['SoLuong']) {
+                    if ($sach->SoLuongTon < $soLuong) {
                         throw new \Exception("Sách '{$sach->TenSach}' không đủ số lượng trong kho (Hiện còn: {$sach->SoLuongTon}).");
                     }
 
-                    // Giá bán thực tế (GiaSale nếu đang khuyến mãi, hoặc GiaBan)
-                    $donGia = ($sach->IsSale && $sach->GiaSale) ? (float) $sach->GiaSale : (float) $sach->GiaBan;
-                    $thanhTien = $donGia * $item['SoLuong'];
+                    $donGia = ($sach->IsSale && $sach->GiaSale !== null) ? (float) $sach->GiaSale : (float) $sach->GiaBan;
+                    $thanhTien = $donGia * $soLuong;
                     $tongTienHang += $thanhTien;
 
                     $validatedItems[] = [
                         'sach' => $sach,
                         'MaSach' => $sach->MaSach,
-                        'SoLuong' => $item['SoLuong'],
+                        'SoLuong' => $soLuong,
                         'DonGia' => $donGia,
                     ];
                 }
 
-                // Miễn phí vận chuyển cho đơn hàng từ 250.000đ trở lên, còn lại chuẩn 30.000đ
-                $phiVanChuyen = ($tongTienHang >= 250000) ? 0 : (float) $request->get('PhiVanChuyen', 30000);
-                $tongThanhToan = $tongTienHang + $phiVanChuyen;
+                // 2. Kiểm tra & áp dụng Mã Giảm Giá (nếu có)
+                $couponCode = null;
+                $couponSnapshot = null;
+                $soTienGiam = 0;
+                if ($request->filled('MaGiamGia')) {
+                    $rawCode = strtoupper(trim($request->MaGiamGia));
+                    $coupon = MaGiamGia::where('Code', $rawCode)->lockForUpdate()->first();
+                    if (! $coupon) {
+                        throw new \Exception("Mã giảm giá '{$rawCode}' không tồn tại trong hệ thống.");
+                    }
 
-                // 2. Tạo Đơn hàng
+                    $check = $coupon->kiemTraVaTinhGiam($tongTienHang, (int) $khachHang->MaKH);
+                    if (! $check['valid']) {
+                        throw new \Exception($check['message']);
+                    }
+
+                    $couponCode = $coupon->Code;
+                    $couponSnapshot = $coupon->snapshot();
+                    $soTienGiam = $check['discount'];
+                    $coupon->increment('DaSuDung', 1);
+                }
+
+                // 3. Phí vận chuyển do server tự tính (KHÔNG nhận từ client): miễn phí cho đơn có tiền sách >= 250.000đ
+                $phiVanChuyen = DonHang::tinhPhiVanChuyen($tongTienHang);
+                $tongThanhToan = max(0, $tongTienHang - $soTienGiam) + $phiVanChuyen;
+
+                $phuongThuc = strtoupper($request->get('PhuongThucThanhToan', 'COD'));
+                $trangThaiThanhToan = ($phuongThuc === 'VIETQR') ? 'ChoXacNhanCK' : 'ChuaThanhToan';
+
+                // 4. Tạo Đơn hàng
                 $donHang = DonHang::create([
                     'MaKH' => $khachHang->MaKH,
                     'NgayDat' => now(),
                     'TongTien' => $tongThanhToan,
                     'PhiVanChuyen' => $phiVanChuyen,
+                    'MaGiamGia' => $couponCode,
+                    'SoTienGiam' => $soTienGiam,
+                    'ThongTinGiamGia' => $couponSnapshot,
+                    'PhuongThucThanhToan' => $phuongThuc,
+                    'TrangThaiThanhToan' => $trangThaiThanhToan,
                     'DiaChiGiaoHang' => $request->DiaChiGiaoHang,
                     'GhiChuGiaoHang' => $request->GhiChuGiaoHang,
                     'TrangThai' => 'ChoDuyet',
                 ]);
 
-                // 3. Tạo Chi tiết Đơn hàng & Trừ tồn kho
+                // 5. Tạo Chi tiết Đơn hàng & Trừ tồn kho
                 $cart = GioHang::where('MaKH', $khachHang->MaKH)->first();
 
                 foreach ($validatedItems as $vItem) {
@@ -131,11 +170,10 @@ class OrderController extends Controller
                         'DonGia' => $vItem['DonGia'],
                     ]);
 
-                    // Trừ tồn kho
                     $vItem['sach']->decrement('SoLuongTon', $vItem['SoLuong']);
 
-                    // Xóa món đã mua khỏi giỏ hàng
-                    if ($cart) {
+                    // Chỉ xóa món trong giỏ hàng nếu không phải chế độ Mua Ngay độc lập
+                    if ($cart && ! $isBuyNow) {
                         ChiTietGioHang::where('MaGioHang', $cart->MaGioHang)
                             ->where('MaSach', $vItem['MaSach'])
                             ->delete();
@@ -151,7 +189,7 @@ class OrderController extends Controller
         } catch (\Exception $e) {
             return response()->json([
                 'success' => false,
-                'message' => 'Không thể tạo đơn hàng: ' . $e->getMessage(),
+                'message' => 'Không thể tạo đơn hàng: '.$e->getMessage(),
             ], 400);
         }
     }
@@ -162,7 +200,7 @@ class OrderController extends Controller
     public function myOrders(Request $request)
     {
         $khachHang = $request->user()->khachHang;
-        if (!$khachHang) {
+        if (! $khachHang) {
             return response()->json(['success' => true, 'data' => []]);
         }
 
@@ -185,9 +223,9 @@ class OrderController extends Controller
         $user = $request->user();
         $query = DonHang::with(['chiTiets.sach.tacGia', 'khachHang']);
 
-        if (!$user->isAdmin()) {
+        if (! $user->isAdmin()) {
             $khachHang = $user->khachHang;
-            if (!$khachHang) {
+            if (! $khachHang) {
                 return response()->json(['success' => false, 'message' => 'Không có quyền truy cập.'], 403);
             }
             $query->where('MaKH', $khachHang->MaKH);
@@ -195,7 +233,7 @@ class OrderController extends Controller
 
         $order = $query->find($id);
 
-        if (!$order) {
+        if (! $order) {
             return response()->json([
                 'success' => false,
                 'message' => 'Không tìm thấy đơn hàng yêu cầu.',
@@ -209,34 +247,40 @@ class OrderController extends Controller
     }
 
     /**
-     * Khách hàng hủy đơn (Tự động hoàn tồn kho)
+     * Khách hàng hủy đơn (Tự động hoàn tồn kho & hoàn lượt voucher)
      */
     public function cancel(Request $request, $id)
     {
         $user = $request->user();
         $order = DonHang::with('chiTiets')->find($id);
 
-        if (!$order) {
+        if (! $order) {
             return response()->json([
                 'success' => false,
                 'message' => 'Không tìm thấy đơn hàng.',
             ], 404);
         }
 
-        // Kiểm tra quyền hủy
-        if (!$user->isAdmin()) {
+        if (! $user->isAdmin()) {
             $khachHang = $user->khachHang;
-            if (!$khachHang || $order->MaKH !== $khachHang->MaKH) {
+            if (! $khachHang || $order->MaKH !== $khachHang->MaKH) {
                 return response()->json([
                     'success' => false,
                     'message' => 'Bạn không có quyền hủy đơn hàng này.',
                 ], 403);
             }
 
-            if (!in_array($order->TrangThai, ['ChoDuyet', 'Chờ xác nhận', 'Chờ duyệt', 'Đang xử lý', 'DangXuLy'])) {
+            if (! in_array($order->trangThaiChuan(), [DonHang::CHO_DUYET, DonHang::DANG_XU_LY], true)) {
                 return response()->json([
                     'success' => false,
                     'message' => 'Đơn hàng đang giao hoặc đã hoàn thành, không thể hủy.',
+                ], 400);
+            }
+
+            if ($order->laDaThanhToan()) {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'Đơn hàng đã được thanh toán. Vui lòng liên hệ cửa hàng để được hủy đơn và hoàn tiền.',
                 ], 400);
             }
         }
@@ -244,7 +288,8 @@ class OrderController extends Controller
         if ($order->huyDonHang($user->isAdmin())) {
             return response()->json([
                 'success' => true,
-                'message' => 'Đã hủy đơn hàng thành công và tự động hoàn lại sách vào kho!',
+                'message' => 'Đã hủy đơn hàng thành công và tự động hoàn lại sách vào kho!'
+                    .($order->TrangThaiThanhToan === DonHang::TT_CAN_HOAN_TIEN ? ' Đơn đã thu tiền, cần hoàn tiền cho khách.' : ''),
                 'data' => $order->fresh(),
             ]);
         }
@@ -269,14 +314,19 @@ class OrderController extends Controller
             $query->where('TrangThai', $request->status);
         }
 
+        if ($request->filled('payment_method')) {
+            $query->where('PhuongThucThanhToan', $request->payment_method);
+        }
+
         if ($request->filled('search')) {
-            $search = $request->search;
+            $search = ltrim(trim($request->search), '#');
             $query->where(function ($q) use ($search) {
                 $q->where('MaDH', $search)
-                  ->orWhereHas('khachHang', function ($qKH) use ($search) {
-                      $qKH->where('HoTen', 'like', "%{$search}%")
-                          ->orWhere('SDienThoai', 'like', "%{$search}%");
-                  });
+                    ->orWhere('DiaChiGiaoHang', 'like', "%{$search}%")
+                    ->orWhereHas('khachHang', function ($qKH) use ($search) {
+                        $qKH->where('HoTen', 'like', "%{$search}%")
+                            ->orWhere('SDienThoai', 'like', "%{$search}%");
+                    });
             });
         }
 
@@ -295,110 +345,71 @@ class OrderController extends Controller
     }
 
     /**
-     * Admin cập nhật trạng thái đơn hàng (Duyệt, Đang giao, Đã giao, Hủy)
-     * Đảm bảo tính toán chính xác tồn kho và doanh thu thực tế
+     * Admin cập nhật trạng thái đơn hàng & trạng thái thanh toán
+     * (Kiểm soát bước chuyển trạng thái, khóa đơn chống xử lý trùng, bảo vệ tồn kho & tiền hoàn)
      */
     public function updateStatus(Request $request, $id)
     {
         $rawStatus = $request->input('TrangThai', $request->input('status', $request->input('trang_thai')));
+        $paymentStatus = $request->input('TrangThaiThanhToan');
 
-        $statusMap = [
-            'ChoDuyet' => 'ChoDuyet',
-            'Chờ xác nhận' => 'ChoDuyet',
-            'Chờ duyệt' => 'ChoDuyet',
-            'DangXuLy' => 'Đang xử lý',
-            'Đang xử lý' => 'Đang xử lý',
-            'DangGiao' => 'Đang giao',
-            'Đang giao' => 'Đang giao',
-            'DaGiao' => 'Đã giao',
-            'Đã giao' => 'Đã giao',
-            'DaHuy' => 'Đã hủy',
-            'Đã hủy' => 'Đã hủy',
-        ];
-
-        if (!isset($statusMap[$rawStatus])) {
+        if (DonHang::chuanHoaTrangThai($rawStatus) === null) {
             return response()->json([
                 'success' => false,
                 'message' => 'Trạng thái đơn hàng không hợp lệ.',
             ], 422);
         }
 
-        $newStatus = $statusMap[$rawStatus];
-        $order = DonHang::with('chiTiets')->findOrFail($id);
-        $trangThaiCu = $order->TrangThai;
-
-        if ($trangThaiCu === $newStatus) {
+        if ($paymentStatus !== null && ! in_array($paymentStatus, DonHang::TRANG_THAI_THANH_TOAN, true)) {
             return response()->json([
-                'success' => true,
-                'message' => 'Trạng thái đơn hàng không thay đổi.',
-                'data' => $order,
-            ]);
+                'success' => false,
+                'message' => 'Trạng thái thanh toán không hợp lệ.',
+            ], 422);
         }
 
-        DB::transaction(function () use ($order, $trangThaiCu, $newStatus) {
-            // 1. Nếu chuyển sang Đã hủy: Tự động hoàn kho cho toàn bộ sản phẩm
-            if (in_array($newStatus, ['Đã hủy', 'DaHuy']) && !in_array($trangThaiCu, ['Đã hủy', 'DaHuy'])) {
-                foreach ($order->chiTiets as $ct) {
-                    Sach::where('MaSach', $ct->MaSach)->increment('SoLuongTon', $ct->SoLuong);
-                }
-            }
+        $order = DonHang::findOrFail($id);
+        $oldStatus = $order->TrangThai;
+        $oldPayment = $order->TrangThaiThanhToan;
 
-            // 2. Nếu đơn từ Đã hủy chuyển sang trạng thái khác (Khôi phục đơn): Cần trừ lại tồn kho
-            if (in_array($trangThaiCu, ['Đã hủy', 'DaHuy']) && !in_array($newStatus, ['Đã hủy', 'DaHuy'])) {
-                foreach ($order->chiTiets as $ct) {
-                    Sach::where('MaSach', $ct->MaSach)->decrement('SoLuongTon', $ct->SoLuong);
-                }
-            }
+        try {
+            $order->capNhatTrangThai($rawStatus, $paymentStatus);
+        } catch (\RuntimeException|\InvalidArgumentException $e) {
+            return response()->json([
+                'success' => false,
+                'message' => $e->getMessage(),
+            ], 400);
+        }
 
-            $order->TrangThai = $newStatus;
-            $order->save();
-        });
+        $message = ($oldStatus === $order->TrangThai && $oldPayment === $order->TrangThaiThanhToan)
+            ? 'Trạng thái đơn hàng không thay đổi.'
+            : "Cập nhật trạng thái đơn hàng #{$order->MaDH} thành '{$order->TrangThai}'!";
+
+        if ($order->TrangThaiThanhToan === DonHang::TT_CAN_HOAN_TIEN) {
+            $message .= ' Lưu ý: đơn đã thu tiền, cần hoàn tiền cho khách.';
+        }
 
         return response()->json([
             'success' => true,
-            'message' => "Cập nhật trạng thái đơn hàng #{$order->MaDH} thành '{$order->TrangThai}'!",
+            'message' => $message,
             'data' => $order->fresh(),
         ]);
     }
 
     /**
-     * Admin xóa 1 món lẻ trong đơn hàng (Tự động hoàn kho món đó & tính lại tổng tiền)
+     * Admin xóa 1 món lẻ trong đơn hàng (Hoàn kho & tính lại tiền theo voucher lúc đặt + phí ship)
      */
     public function deleteItem(Request $request, $id, $bookId)
     {
-        $order = DonHang::with('chiTiets')->findOrFail($id);
+        $order = DonHang::findOrFail($id);
 
-        if (in_array($order->TrangThai, ['Đã giao', 'DaGiao', 'Đã hủy', 'DaHuy'])) {
+        try {
+            $order->xoaMon((int) $bookId);
+        } catch (\RuntimeException $e) {
             return response()->json([
                 'success' => false,
-                'message' => 'Không thể xóa món trong đơn đã giao hoặc đã hủy.',
+                'message' => $e->getMessage(),
             ], 400);
         }
-
-        $chiTiet = ChiTietDonHang::where('MaDH', $id)->where('MaSach', $bookId)->firstOrFail();
-
-        DB::transaction(function () use ($order, $chiTiet, $bookId) {
-            // 1. Hoàn lại kho sách
-            Sach::where('MaSach', $bookId)->increment('SoLuongTon', $chiTiet->SoLuong);
-
-            // 2. Xóa món
-            ChiTietDonHang::where('MaDH', $order->MaDH)->where('MaSach', $bookId)->delete();
-
-            // 3. Tính lại tổng tiền và trạng thái đơn hàng
-            $remaining = ChiTietDonHang::where('MaDH', $order->MaDH)->get();
-            if ($remaining->isEmpty()) {
-                $order->TongTien = 0;
-                $order->TrangThai = 'Đã hủy';
-            } else {
-                $subtotal = $remaining->sum(function ($item) {
-                    return $item->SoLuong * $item->DonGia;
-                });
-                $shipping = ($subtotal >= 250000) ? 0 : 30000;
-                $order->PhiVanChuyen = $shipping;
-                $order->TongTien = $subtotal + $shipping;
-            }
-            $order->save();
-        });
 
         return response()->json([
             'success' => true,
@@ -415,12 +426,12 @@ class OrderController extends Controller
         $bestSellers = ChiTietDonHang::whereHas('donHang', function ($q) {
             $q->whereIn('TrangThai', ['Đã giao', 'DaGiao']);
         })
-        ->select('MaSach', DB::raw('SUM(SoLuong) as total_sold'))
-        ->groupBy('MaSach')
-        ->orderByDesc('total_sold')
-        ->take(5)
-        ->with('sach.tacGia')
-        ->get();
+            ->select('MaSach', DB::raw('SUM(SoLuong) as total_sold'), DB::raw('SUM(SoLuong * DonGia) as total_revenue'))
+            ->groupBy('MaSach')
+            ->orderByDesc('total_sold')
+            ->take(5)
+            ->with('sach.tacGia')
+            ->get();
 
         return response()->json([
             'success' => true,
@@ -434,8 +445,8 @@ class OrderController extends Controller
     public function customerOrders(Request $request, $maKH)
     {
         $user = $request->user();
-        if (!$user->isAdmin()) {
-            if (!$user->khachHang || (int) $user->khachHang->MaKH !== (int) $maKH) {
+        if (! $user->isAdmin()) {
+            if (! $user->khachHang || (int) $user->khachHang->MaKH !== (int) $maKH) {
                 return response()->json(['success' => false, 'message' => 'Không có quyền truy cập.'], 403);
             }
         }

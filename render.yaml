@@ -1,0 +1,61 @@
+# Render Blueprint — Free Docker Web Service for Bookstore Laravel 12 API
+# Docs: https://render.com/docs/blueprint-spec
+# Pair with TiDB Cloud Starter (free MySQL-compatible DB) + Cloudflare Workers Static Assets (free frontend)
+services:
+  - type: web
+    name: bookstore-api
+    runtime: docker
+    plan: free
+    region: singapore
+    dockerfilePath: ./backend/Dockerfile
+    dockerContext: ./backend
+    healthCheckPath: /up
+    autoDeploy: true
+    envVars:
+      - key: APP_NAME
+        value: Bookstore
+      - key: APP_ENV
+        value: production
+      - key: APP_DEBUG
+        value: "false"
+      - key: APP_KEY
+        generateValue: false
+        sync: false # Set in Render Dashboard (run: php artisan key:generate --show)
+      - key: APP_URL
+        sync: false # e.g. https://bookstore-api.onrender.com
+      - key: LOG_CHANNEL
+        value: stderr
+      - key: CACHE_STORE
+        value: file
+      - key: SESSION_DRIVER
+        value: file
+      - key: QUEUE_CONNECTION
+        value: sync
+      - key: AUTO_MIGRATE
+        value: "true"
+      - key: AUTO_SEED
+        value: "true"
+      # TiDB Cloud Starter (MySQL-compatible, TLS required)
+      - key: DB_CONNECTION
+        value: mysql
+      - key: DB_HOST
+        sync: false
+      - key: DB_PORT
+        value: "4000"
+      - key: DB_DATABASE
+        sync: false
+      - key: DB_USERNAME
+        sync: false
+      - key: DB_PASSWORD
+        sync: false
+      - key: MYSQL_ATTR_SSL_CA
+        value: /etc/ssl/certs/ca-certificates.crt
+      # Optional Cloudinary CDN (recommended on Render Free because disk is ephemeral)
+      - key: CLOUDINARY_CLOUD_NAME
+        sync: false
+      - key: CLOUDINARY_API_KEY
+        sync: false
+      - key: CLOUDINARY_API_SECRET
+        sync: false
+      - key: CLOUDINARY_UPLOAD_PRESET
+        sync: false

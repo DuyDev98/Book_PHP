@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\DanhMuc;
 use App\Models\LoaiSach;
 use App\Models\NhaXuatBan;
+use App\Models\Sach;
 use App\Models\TacGia;
 use Illuminate\Http\Request;
 
@@ -59,7 +60,34 @@ class CatalogController extends Controller
             'ParentID' => 'nullable|exists:danhmuc,MaDanhMuc',
         ]);
 
-        $category->update($request->all());
+        $parentId = $request->input('ParentID');
+        if ($parentId !== null && $parentId !== '') {
+            if ((int) $parentId === (int) $category->MaDanhMuc) {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'Danh mục không thể chọn chính nó làm danh mục cha.',
+                ], 422);
+            }
+
+            // Chặn vòng lặp phân cấp (chọn danh mục con/cháu làm cha)
+            $cursor = DanhMuc::find($parentId);
+            $visited = [(int) $category->MaDanhMuc];
+            while ($cursor) {
+                if (in_array((int) $cursor->MaDanhMuc, $visited, true)) {
+                    return response()->json([
+                        'success' => false,
+                        'message' => 'Không thể chọn danh mục con làm danh mục cha (gây vòng lặp phân cấp).',
+                    ], 422);
+                }
+                $visited[] = (int) $cursor->MaDanhMuc;
+                $cursor = $cursor->ParentID ? DanhMuc::find($cursor->ParentID) : null;
+            }
+        }
+
+        $category->update([
+            'TenDanhMuc' => trim($request->TenDanhMuc),
+            'ParentID' => ($parentId === '' ? null : $parentId),
+        ]);
 
         return response()->json([
             'success' => true,
@@ -71,6 +99,21 @@ class CatalogController extends Controller
     public function destroyCategory($id)
     {
         $category = DanhMuc::findOrFail($id);
+
+        if (DanhMuc::where('ParentID', $id)->exists()) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Không thể xóa danh mục này vì đang có các danh mục con trực thuộc.',
+            ], 400);
+        }
+
+        if (Sach::where('MaDanhMuc', $id)->exists()) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Không thể xóa danh mục này vì đang có sách thuộc danh mục.',
+            ], 400);
+        }
+
         $category->delete();
 
         return response()->json([
@@ -83,6 +126,7 @@ class CatalogController extends Controller
     public function getAuthors()
     {
         $authors = TacGia::withCount('sachs')->get();
+
         return response()->json(['success' => true, 'data' => $authors]);
     }
 
@@ -96,6 +140,7 @@ class CatalogController extends Controller
         ]);
 
         $author = TacGia::create($request->all());
+
         return response()->json(['success' => true, 'message' => 'Thêm tác giả thành công!', 'data' => $author], 201);
     }
 
@@ -103,12 +148,23 @@ class CatalogController extends Controller
     {
         $author = TacGia::findOrFail($id);
         $author->update($request->all());
+
         return response()->json(['success' => true, 'message' => 'Cập nhật tác giả thành công!', 'data' => $author]);
     }
 
     public function destroyAuthor($id)
     {
-        TacGia::findOrFail($id)->delete();
+        $author = TacGia::findOrFail($id);
+
+        if (Sach::where('MaTG', $id)->exists()) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Không thể xóa tác giả này vì đang có sách liên kết.',
+            ], 400);
+        }
+
+        $author->delete();
+
         return response()->json(['success' => true, 'message' => 'Đã xóa tác giả!']);
     }
 
@@ -116,6 +172,7 @@ class CatalogController extends Controller
     public function getPublishers()
     {
         $publishers = NhaXuatBan::withCount('sachs')->get();
+
         return response()->json(['success' => true, 'data' => $publishers]);
     }
 
@@ -128,6 +185,7 @@ class CatalogController extends Controller
         ]);
 
         $publisher = NhaXuatBan::create($request->all());
+
         return response()->json(['success' => true, 'message' => 'Thêm NXB thành công!', 'data' => $publisher], 201);
     }
 
@@ -135,12 +193,23 @@ class CatalogController extends Controller
     {
         $publisher = NhaXuatBan::findOrFail($id);
         $publisher->update($request->all());
+
         return response()->json(['success' => true, 'message' => 'Cập nhật NXB thành công!', 'data' => $publisher]);
     }
 
     public function destroyPublisher($id)
     {
-        NhaXuatBan::findOrFail($id)->delete();
+        $publisher = NhaXuatBan::findOrFail($id);
+
+        if (Sach::where('MaNXB', $id)->exists()) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Không thể xóa nhà xuất bản này vì đang có sách liên kết.',
+            ], 400);
+        }
+
+        $publisher->delete();
+
         return response()->json(['success' => true, 'message' => 'Đã xóa NXB!']);
     }
 
@@ -148,6 +217,7 @@ class CatalogController extends Controller
     public function getBookTypes()
     {
         $types = LoaiSach::withCount('sachs')->get();
+
         return response()->json(['success' => true, 'data' => $types]);
     }
 
@@ -155,6 +225,7 @@ class CatalogController extends Controller
     {
         $request->validate(['TenLoaiSach' => 'required|string|max:100']);
         $type = LoaiSach::create($request->all());
+
         return response()->json(['success' => true, 'message' => 'Thêm loại sách thành công!', 'data' => $type], 201);
     }
 
@@ -162,12 +233,23 @@ class CatalogController extends Controller
     {
         $type = LoaiSach::findOrFail($id);
         $type->update($request->all());
+
         return response()->json(['success' => true, 'message' => 'Cập nhật loại sách thành công!', 'data' => $type]);
     }
 
     public function destroyBookType($id)
     {
-        LoaiSach::findOrFail($id)->delete();
+        $bookType = LoaiSach::findOrFail($id);
+
+        if (Sach::where('MaLoaiSach', $id)->exists()) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Không thể xóa loại sách này vì đang có sách liên kết.',
+            ], 400);
+        }
+
+        $bookType->delete();
+
         return response()->json(['success' => true, 'message' => 'Đã xóa loại sách!']);
     }
 }

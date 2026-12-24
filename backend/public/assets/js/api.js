@@ -1,7 +1,16 @@
 /**
  * API Client wrapper cho Bookstore Hệ thống RESTful API
+ * Tự động đồng bộ hostname (localhost / 127.0.0.1 / cổng 8000) tránh lỗi lệch domain
  */
-const API_BASE_URL = 'http://127.0.0.1:8000/api';
+const API_BASE_URL = (() => {
+    const { protocol, hostname, port, origin } = window.location;
+    if (port === '8000') {
+        return `${origin}/api`;
+    }
+    const host = hostname || '127.0.0.1';
+    const proto = protocol === 'https:' ? 'https:' : 'http:';
+    return `${proto}//${host}:8000/api`;
+})();
 
 const api = {
     getToken() {
@@ -10,13 +19,17 @@ const api = {
 
     getUser() {
         const u = localStorage.getItem('bookstore_user');
-        return u ? JSON.parse(u) : null;
+        try {
+            return u ? JSON.parse(u) : null;
+        } catch (e) {
+            return null;
+        }
     },
 
     setAuth(user, token, role) {
         localStorage.setItem('bookstore_user', JSON.stringify(user));
         localStorage.setItem('bookstore_token', token);
-        localStorage.setItem('bookstore_role', role);
+        localStorage.setItem('bookstore_role', role || (user && user.VaiTro) || 'customer');
     },
 
     clearAuth() {
@@ -34,7 +47,6 @@ const api = {
             headers['Authorization'] = `Bearer ${token}`;
         }
 
-        // Nếu không phải FormData thì gắn Content-Type JSON
         if (!(options.body instanceof FormData)) {
             headers['Content-Type'] = 'application/json';
             headers['Accept'] = 'application/json';
@@ -49,10 +61,16 @@ const api = {
             const data = await res.json().catch(() => ({}));
 
             if (!res.ok) {
-                // Token hết hạn hoặc không hợp lệ
                 if (res.status === 401) {
                     this.clearAuth();
-                    if (window.location.pathname.includes('/admin/') || window.location.pathname.includes('profile') || window.location.pathname.includes('orders')) {
+                    const path = window.location.pathname;
+                    if (
+                        path.includes('/admin/') ||
+                        path.includes('profile') ||
+                        path.includes('orders') ||
+                        path.includes('checkout') ||
+                        path.includes('wishlist')
+                    ) {
                         window.location.href = '/login.html';
                     }
                 }

@@ -24,6 +24,8 @@
             <li class="nav-item"><a class="nav-link" href="/admin/authors.html"><i class="bi bi-person-lines-fill"></i> Quản Lý Tác Giả</a></li>
             <li class="nav-item"><a class="nav-link" href="/admin/publishers.html"><i class="bi bi-building"></i> Quản Lý NXB</a></li>
             <li class="nav-item"><a class="nav-link" href="/admin/orders.html"><i class="bi bi-receipt"></i> Quản Lý Đơn Hàng</a></li>
+            <li class="nav-item"><a class="nav-link" href="/admin/coupons.html"><i class="bi bi-ticket-perforated"></i> Quản Lý Mã Giảm Giá</a></li>
+            <li class="nav-item"><a class="nav-link" href="/admin/customers.html"><i class="bi bi-people"></i> Quản Lý Khách Hàng</a></li>
             <li class="nav-item"><a class="nav-link" href="/admin/comments.html"><i class="bi bi-chat-dots"></i> Kiểm Duyệt Bình Luận</a></li>
             <li class="nav-item mt-4 border-top border-secondary pt-3"><a class="nav-link text-warning" href="/index.html"><i class="bi bi-shop"></i> Xem Trang Khách Hàng</a></li>
         </ul>
@@ -157,11 +159,17 @@
                             </div>
                         </div>
 
-                        <!-- Upload File Ảnh Bìa (Hỗ trợ Cloudinary / Local) -->
-                        <div class="mb-3">
-                            <label class="form-label fw-semibold">Ảnh bìa (Tải tệp hoặc Cloudinary CDN)</label>
-                            <input type="file" id="bCoverFile" class="form-control" accept="image/*">
-                            <small class="text-muted">Định dạng .jpg, .png (tối đa 5MB) - Tự động upload lên Cloudinary / Storage</small>
+                        <!-- Upload File Ảnh Bìa hoặc Dán URL -->
+                        <div class="row g-3 mb-3">
+                            <div class="col-md-6">
+                                <label class="form-label fw-semibold">Tải tệp ảnh bìa (Cloudinary / Storage)</label>
+                                <input type="file" id="bCoverFile" class="form-control" accept="image/*">
+                                <small class="text-muted">Định dạng .jpg, .png, .webp (tối đa 5MB)</small>
+                            </div>
+                            <div class="col-md-6">
+                                <label class="form-label fw-semibold">Hoặc nhập link URL ảnh bìa</label>
+                                <input type="url" id="bCoverUrl" class="form-control" placeholder="https://...">
+                            </div>
                         </div>
 
                         <div class="mb-3">
@@ -202,7 +210,8 @@
         }
 
         async function initBookPage() {
-            if (!api.getToken() || localStorage.getItem('bookstore_role') !== 'admin') {
+            const role = (localStorage.getItem('bookstore_role') || '').toLowerCase();
+            if (!api.getToken() || role !== 'admin') {
                 window.location.href = '/login.html';
                 return;
             }
@@ -297,15 +306,18 @@
                             <img src="${b.AnhBia || 'https://images.unsplash.com/photo-1543002588-bfa74002ed7e?w=500&q=80'}" class="rounded" style="width: 45px; height: 60px; object-fit: cover;" onerror="this.src='https://images.unsplash.com/photo-1543002588-bfa74002ed7e?w=500&q=80'">
                         </td>
                         <td>
-                            <strong class="text-dark d-block">${b.TenSach}</strong>
-                            <small class="text-muted">ID: ${b.MaSach}</small>
+                            <strong class="text-dark d-block">${escapeHtml(b.TenSach)}</strong>
+                            <small class="text-muted">ID: #${b.MaSach}</small>
                         </td>
-                        <td>${b.danh_muc ? b.danh_muc.TenDanhMuc : '-'}</td>
-                        <td>${b.tac_gia ? b.tac_gia.TenTG : '-'}</td>
+                        <td>${escapeHtml(b.danh_muc ? b.danh_muc.TenDanhMuc : '-')}</td>
+                        <td>${escapeHtml(b.tac_gia ? b.tac_gia.TenTG : '-')}</td>
                         <td class="fw-semibold">${formatMoney(b.GiaBan)}</td>
                         <td>${saleText}</td>
                         <td>${stockBadge}</td>
-                        <td>
+                        <td class="text-nowrap">
+                            <button class="btn btn-sm btn-outline-success me-1" title="Nhập thêm hàng vào kho" onclick="quickRestockBook(${b.MaSach}, '${escapeHtml(b.TenSach)}')">
+                                <i class="bi bi-box-arrow-in-down"></i>
+                            </button>
                             <button class="btn btn-sm btn-outline-primary me-1" title="Chỉnh sửa" onclick="openEditBookModal(${b.MaSach})">
                                 <i class="bi bi-pencil"></i>
                             </button>
@@ -361,6 +373,7 @@
                     document.getElementById('bYear').value = b.NamXuatBan || '';
                     document.getElementById('bEdition').value = b.LanTaiBan || '';
                     document.getElementById('bDesc').value = b.MoTa || '';
+                    document.getElementById('bCoverUrl').value = (b.AnhBia && b.AnhBia.startsWith('http')) ? b.AnhBia : '';
                     calcSalePreview();
                     new bootstrap.Modal(document.getElementById('bookModal')).show();
                 }
@@ -387,8 +400,11 @@
             formData.append('MoTa', document.getElementById('bDesc').value);
 
             const fileInput = document.getElementById('bCoverFile');
+            const coverUrl = document.getElementById('bCoverUrl').value.trim();
             if (fileInput.files.length > 0) {
                 formData.append('AnhBia', fileInput.files[0]);
+            } else if (coverUrl) {
+                formData.append('AnhBiaUrl', coverUrl);
             }
 
             const btn = document.getElementById('btnSubmitBook');
@@ -435,6 +451,31 @@
                     }
                 }
             });
+        }
+
+        async function quickRestockBook(id, title) {
+            const { value: qty } = await Swal.fire({
+                title: 'Nhập thêm sách vào kho',
+                html: `<p class="small text-primary fw-semibold mb-2">${title}</p><label class="small text-muted">Số lượng cuốn nhập thêm:</label>`,
+                input: 'number',
+                inputValue: 20,
+                inputAttributes: { min: 1, step: 1 },
+                showCancelButton: true,
+                confirmButtonText: 'Xác nhận nhập kho',
+                cancelButtonText: 'Hủy',
+                confirmButtonColor: '#16a34a'
+            });
+            if (qty && Number(qty) >= 1) {
+                try {
+                    const res = await api.put(`/sach/${id}/nhap-hang`, { soLuong: Number(qty) });
+                    if (res.success) {
+                        showToast(res.message, 'success');
+                        loadAdminBooks(1);
+                    }
+                } catch (err) {
+                    showToast(err.message, 'error');
+                }
+            }
         }
 
         document.addEventListener('DOMContentLoaded', initBookPage);

@@ -1,0 +1,10 @@
+{
+  "$schema": "https://developers.cloudflare.com/workers/wrangler/config-schema.json",
+  "name": "bookstore-frontend",
+  "compatibility_date": "2026-12-01",
+  "assets": {
+    "directory": "./frontend",
+    "html_handling": "auto-trailing-slash",
+    "not_found_handling": "404-page"
+  }
+}

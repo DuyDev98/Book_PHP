@@ -44,12 +44,24 @@ class CategoryController extends Controller
         $category = DanhMuc::findOrFail($id);
 
         $request->validate([
-            'ten_danh_muc' => 'required|string|max:100|unique:danhmuc,TenDanhMuc,' . $id . ',MaDanhMuc',
+            'ten_danh_muc' => 'required|string|max:100|unique:danhmuc,TenDanhMuc,'.$id.',MaDanhMuc',
             'parent_id' => 'nullable|exists:danhmuc,MaDanhMuc',
         ]);
 
-        if ($request->parent_id == $id) {
-            return back()->with('error', 'Một danh mục không thể làm danh mục cha của chính nó.');
+        if ($request->parent_id) {
+            if ((int) $request->parent_id === (int) $id) {
+                return back()->with('error', 'Một danh mục không thể làm danh mục cha của chính nó.');
+            }
+
+            $cursor = DanhMuc::find($request->parent_id);
+            $visited = [(int) $id];
+            while ($cursor) {
+                if (in_array((int) $cursor->MaDanhMuc, $visited, true)) {
+                    return back()->with('error', 'Không thể chọn danh mục con làm danh mục cha (gây vòng lặp phân cấp).');
+                }
+                $visited[] = (int) $cursor->MaDanhMuc;
+                $cursor = $cursor->ParentID ? DanhMuc::find($cursor->ParentID) : null;
+            }
         }
 
         $category->update([

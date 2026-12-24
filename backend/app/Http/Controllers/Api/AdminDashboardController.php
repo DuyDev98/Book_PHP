@@ -4,8 +4,10 @@ namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
 use App\Models\BinhLuan;
+use App\Models\ChiTietDonHang;
 use App\Models\DonHang;
 use App\Models\KhachHang;
+use App\Models\MaGiamGia;
 use App\Models\Sach;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
@@ -14,7 +16,7 @@ use Illuminate\Support\Facades\DB;
 class AdminDashboardController extends Controller
 {
     /**
-     * Thống kê Dashboard Admin theo chuẩn nghiệp vụ tài liệu đồ án
+     * Thống kê Dashboard Admin theo chuẩn nghiệp vụ tài liệu đồ án + Top sách bán chạy thực tế
      */
     public function stats(Request $request)
     {
@@ -35,9 +37,10 @@ class AdminDashboardController extends Controller
             ->whereYear('NgayDat', $now->year)
             ->count();
 
-        // 4. Tổng số sách và số khách hàng
+        // 4. Tổng số sách, khách hàng và mã giảm giá đang hoạt động
         $totalBooks = Sach::count();
         $totalCustomers = KhachHang::count();
+        $activeCoupons = MaGiamGia::where('TrangThai', true)->count();
 
         // 5. Số đơn chờ duyệt & bình luận chờ duyệt
         $pendingOrders = DonHang::whereIn('TrangThai', ['ChoDuyet', 'Chờ xác nhận', 'Chờ duyệt'])->count();
@@ -71,10 +74,21 @@ class AdminDashboardController extends Controller
             $chartData[] = isset($dailyRevenuesRaw[$d]) ? (float) $dailyRevenuesRaw[$d]->revenue : 0;
         }
 
-        // 8. Đơn hàng mới nhất
+        // 8. Top 5 sách bán chạy nhất thực tế (chỉ tính đơn 'Đã giao')
+        $bestSellers = ChiTietDonHang::whereHas('donHang', function ($q) {
+            $q->whereIn('TrangThai', ['Đã giao', 'DaGiao']);
+        })
+            ->select('MaSach', DB::raw('SUM(SoLuong) as total_sold'), DB::raw('SUM(SoLuong * DonGia) as total_revenue'))
+            ->groupBy('MaSach')
+            ->orderByDesc('total_sold')
+            ->take(5)
+            ->with('sach.tacGia')
+            ->get();
+
+        // 9. Đơn hàng mới nhất
         $recentOrders = DonHang::with('khachHang')
             ->orderBy('NgayDat', 'desc')
-            ->take(5)
+            ->take(6)
             ->get();
 
         return response()->json([
@@ -85,9 +99,11 @@ class AdminDashboardController extends Controller
                 'monthlyOrderCount' => $monthlyOrderCount,
                 'totalBooks' => $totalBooks,
                 'totalCustomers' => $totalCustomers,
+                'activeCoupons' => $activeCoupons,
                 'pendingOrders' => $pendingOrders,
                 'pendingComments' => $pendingComments,
                 'lowStockBooks' => $lowStockBooks,
+                'bestSellers' => $bestSellers,
                 'revenueChart' => [
                     'labels' => $chartLabels,
                     'series' => $chartData,

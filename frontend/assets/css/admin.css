@@ -2,19 +2,19 @@
    BOOKSTORE MODERN ADMIN DESIGN SYSTEM (2026 EDITION)
    ========================================================================== */
 
-@import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;500;600;700;800&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&family=Lora:wght@600;700&display=swap');
 
 :root {
-    --admin-sidebar-width: 260px;
-    --admin-primary: #1e3a8a;
-    --admin-secondary: #0f172a;
-    --admin-accent: #f59e0b;
+    --admin-sidebar-width: 256px;
+    --admin-primary: #1b4332;
+    --admin-secondary: #1c1917;
+    --admin-accent: #b83227;
 }
 
 body.admin-body {
-    background-color: #f8fafc;
-    font-family: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
-    color: #0f172a;
+    background-color: #f7f4ee;
+    font-family: 'Be Vietnam Pro', system-ui, -apple-system, sans-serif;
+    color: #1c1917;
     -webkit-font-smoothing: antialiased;
 }
 
@@ -25,12 +25,12 @@ body.admin-body {
     top: 0;
     left: 0;
     bottom: 0;
-    background: linear-gradient(180deg, #0f172a 0%, #1e293b 100%);
-    color: #e2e8f0;
+    background: #1c1917;
+    color: #e7e5e4;
     z-index: 1000;
     overflow-y: auto;
-    transition: all 0.3s;
-    border-right: 1px solid rgba(255, 255, 255, 0.08);
+    transition: all 0.25s;
+    border-right: 1px solid #292524;
 }
 
 .admin-sidebar .sidebar-brand {

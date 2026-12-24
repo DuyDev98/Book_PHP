@@ -11,21 +11,64 @@ class DonHang extends Model
     use HasFactory;
 
     protected $table = 'donhang';
+
     protected $primaryKey = 'MaDH';
+
+    // ===== Trạng thái đơn hàng (giá trị chuẩn lưu DB) =====
+    public const CHO_DUYET = 'ChoDuyet';
+
+    public const DANG_XU_LY = 'Đang xử lý';
+
+    public const DANG_GIAO = 'Đang giao';
+
+    public const DA_GIAO = 'Đã giao';
+
+    public const DA_HUY = 'Đã hủy';
+
+    // ===== Trạng thái thanh toán =====
+    public const TT_CHUA_THANH_TOAN = 'ChuaThanhToan';
+
+    public const TT_CHO_XAC_NHAN_CK = 'ChoXacNhanCK';
+
+    public const TT_DA_THANH_TOAN = 'DaThanhToan';
+
+    public const TT_CAN_HOAN_TIEN = 'CanHoanTien'; // Đơn đã thu tiền nhưng bị hủy -> shop nợ khách
+
+    public const TT_DA_HOAN_TIEN = 'DaHoanTien';
+
+    public const TRANG_THAI_THANH_TOAN = [
+        self::TT_CHUA_THANH_TOAN,
+        self::TT_CHO_XAC_NHAN_CK,
+        self::TT_DA_THANH_TOAN,
+        self::TT_CAN_HOAN_TIEN,
+        self::TT_DA_HOAN_TIEN,
+    ];
+
+    // ===== Phí vận chuyển (server là nguồn sự thật duy nhất) =====
+    public const PHI_VAN_CHUYEN = 30000;
+
+    public const MUC_MIEN_PHI_SHIP = 250000;
 
     protected $fillable = [
         'MaKH',
         'NgayDat',
         'TongTien',
         'PhiVanChuyen',
+        'MaGiamGia',
+        'SoTienGiam',
+        'ThongTinGiamGia',
+        'PhuongThucThanhToan',
+        'TrangThaiThanhToan',
         'DiaChiGiaoHang',
         'GhiChuGiaoHang',
-        'TrangThai', // 'ChoDuyet', 'DangXuLy', 'DangGiao', 'DaGiao', 'DaHuy'
+        'TrangThai',
     ];
 
     protected $casts = [
         'TongTien' => 'decimal:2',
         'PhiVanChuyen' => 'decimal:2',
+        'SoTienGiam' => 'decimal:2',
+        'ThongTinGiamGia' => 'array',
         'NgayDat' => 'datetime',
     ];
 
@@ -39,35 +82,342 @@ class DonHang extends Model
         return $this->hasMany(ChiTietDonHang::class, 'MaDH', 'MaDH');
     }
 
-    /**
-     * Hủy đơn hàng và tự động hoàn kho theo tài liệu nghiệp vụ
-     * 
-     * @param bool $force Cho phép Admin hủy ngay cả khi đơn đã giao (hoàn trả hàng)
-     */
-    public function huyDonHang(bool $force = false): bool
+    // ================= HÀM TIỆN ÍCH =================
+
+    public static function tinhPhiVanChuyen(float $tienSach): float
     {
-        // Nếu đã ở trạng thái Đã hủy thì không hủy lại
-        if (in_array($this->TrangThai, ['DaHuy', 'Đã hủy'])) {
-            return false;
+        return $tienSach >= self::MUC_MIEN_PHI_SHIP ? 0 : self::PHI_VAN_CHUYEN;
+    }
+
+    /**
+     * Chuẩn hóa các biến thể trạng thái cũ ('DaHuy', 'Chờ duyệt', 'DangGiao'...) về giá trị chuẩn.
+     * Trả về null nếu không hợp lệ.
+     */
+    public static function chuanHoaTrangThai(?string $status): ?string
+    {
+        $map = [
+            'ChoDuyet' => self::CHO_DUYET,
+            'Chờ xác nhận' => self::CHO_DUYET,
+            'Chờ duyệt' => self::CHO_DUYET,
+            'DangXuLy' => self::DANG_XU_LY,
+            'Đang xử lý' => self::DANG_XU_LY,
+            'DangGiao' => self::DANG_GIAO,
+            'Đang giao' => self::DANG_GIAO,
+            'DaGiao' => self::DA_GIAO,
+            'Đã giao' => self::DA_GIAO,
+            'DaHuy' => self::DA_HUY,
+            'Đã hủy' => self::DA_HUY,
+        ];
+
+        return $map[$status] ?? null;
+    }
+
+    public function trangThaiChuan(): ?string
+    {
+        return self::chuanHoaTrangThai($this->TrangThai);
+    }
+
+    public function laDaHuy(): bool
+    {
+        return $this->trangThaiChuan() === self::DA_HUY;
+    }
+
+    public function laDaGiao(): bool
+    {
+        return $this->trangThaiChuan() === self::DA_GIAO;
+    }
+
+    public function laDaThanhToan(): bool
+    {
+        return $this->TrangThaiThanhToan === self::TT_DA_THANH_TOAN;
+    }
+
+    /**
+     * Khách hàng chỉ được tự hủy khi đơn còn Chờ duyệt / Đang xử lý và CHƯA thanh toán
+     */
+    public function khachDuocHuy(): bool
+    {
+        return in_array($this->trangThaiChuan(), [self::CHO_DUYET, self::DANG_XU_LY], true)
+            && ! $this->laDaThanhToan();
+    }
+
+    /**
+     * Lấy bản ghi đơn hàng hiện tại kèm khóa dòng (phải gọi bên trong DB::transaction)
+     */
+    protected function khoaBanGhi(): self
+    {
+        $locked = static::whereKey($this->getKey())->lockForUpdate()->first();
+        if (! $locked) {
+            throw new \RuntimeException('Không tìm thấy đơn hàng.');
         }
 
-        // Khách hàng không thể hủy đơn đã giao thành công (trừ khi có quyền Admin force cancel)
-        if (!$force && in_array($this->TrangThai, ['DaGiao', 'Đã giao'])) {
-            return false;
+        return $locked;
+    }
+
+    /**
+     * Đồng bộ thuộc tính từ bản ghi đã khóa về instance hiện tại
+     */
+    protected function dongBoTu(self $other): void
+    {
+        $this->setRawAttributes($other->getAttributes(), true);
+        $this->unsetRelation('chiTiets');
+    }
+
+    protected function hoanKhoVaVoucher(): void
+    {
+        foreach ($this->chiTiets()->get() as $ct) {
+            Sach::where('MaSach', $ct->MaSach)->increment('SoLuongTon', $ct->SoLuong);
         }
 
-        return DB::transaction(function () {
-            // Hoàn lại tồn kho cho từng sản phẩm trong đơn
-            $items = $this->chiTiets()->get();
-            foreach ($items as $chiTiet) {
-                Sach::where('MaSach', $chiTiet->MaSach)
-                    ->increment('SoLuongTon', $chiTiet->SoLuong);
+        if (! empty($this->MaGiamGia)) {
+            MaGiamGia::where('Code', $this->MaGiamGia)
+                ->where('DaSuDung', '>', 0)
+                ->decrement('DaSuDung', 1);
+        }
+    }
+
+    /**
+     * Trạng thái thanh toán sau khi hủy: đơn đã thu tiền -> chuyển sang Cần hoàn tiền
+     */
+    protected static function thanhToanKhiHuy(?string $current): ?string
+    {
+        return $current === self::TT_DA_THANH_TOAN ? self::TT_CAN_HOAN_TIEN : $current;
+    }
+
+    // ================= NGHIỆP VỤ =================
+
+    /**
+     * Hủy đơn hàng, hoàn kho & hoàn lượt voucher (an toàn khi gọi đồng thời).
+     *
+     * @param  bool  $byAdmin  Admin được hủy cả đơn đã giao (trả hàng) / đơn đã thanh toán (-> Cần hoàn tiền)
+     */
+    public function huyDonHang(bool $byAdmin = false): bool
+    {
+        return DB::transaction(function () use ($byAdmin) {
+            $order = $this->khoaBanGhi();
+
+            if ($order->laDaHuy()) {
+                return false;
             }
 
-            $this->TrangThai = 'Đã hủy';
-            $this->save();
+            if (! $byAdmin && ! $order->khachDuocHuy()) {
+                return false;
+            }
+
+            $order->hoanKhoVaVoucher();
+            $order->TrangThai = self::DA_HUY;
+            $order->TrangThaiThanhToan = self::thanhToanKhiHuy($order->TrangThaiThanhToan);
+            $order->save();
+
+            $this->dongBoTu($order);
 
             return true;
         });
+    }
+
+    /**
+     * Các bước chuyển trạng thái hợp lệ
+     */
+    protected static function chuyenTrangThaiHopLe(string $from, string $to): bool
+    {
+        $active = [self::CHO_DUYET, self::DANG_XU_LY, self::DANG_GIAO];
+
+        if (in_array($from, $active, true)) {
+            return in_array($to, array_merge($active, [self::DA_GIAO, self::DA_HUY]), true);
+        }
+
+        if ($from === self::DA_GIAO) {
+            return $to === self::DA_HUY; // Trả hàng sau giao
+        }
+
+        if ($from === self::DA_HUY) {
+            return in_array($to, $active, true); // Khôi phục đơn (không nhảy thẳng sang Đã giao)
+        }
+
+        return false;
+    }
+
+    /**
+     * Admin cập nhật trạng thái vận đơn & thanh toán. Ném \RuntimeException nếu không hợp lệ.
+     */
+    public function capNhatTrangThai(string $rawStatus, ?string $paymentStatus = null): void
+    {
+        $newStatus = self::chuanHoaTrangThai($rawStatus);
+        if ($newStatus === null) {
+            throw new \InvalidArgumentException('Trạng thái đơn hàng không hợp lệ.');
+        }
+
+        if ($paymentStatus !== null && ! in_array($paymentStatus, self::TRANG_THAI_THANH_TOAN, true)) {
+            throw new \InvalidArgumentException('Trạng thái thanh toán không hợp lệ.');
+        }
+
+        DB::transaction(function () use ($newStatus, $paymentStatus) {
+            $order = $this->khoaBanGhi();
+            $oldStatus = $order->trangThaiChuan() ?? self::CHO_DUYET;
+            $oldPayment = $order->TrangThaiThanhToan ?? self::TT_CHUA_THANH_TOAN;
+
+            if ($oldStatus !== $newStatus && ! self::chuyenTrangThaiHopLe($oldStatus, $newStatus)) {
+                throw new \RuntimeException("Không thể chuyển đơn hàng từ '{$oldStatus}' sang '{$newStatus}'.");
+            }
+
+            // 1. Hủy: hoàn kho & voucher
+            if ($newStatus === self::DA_HUY && $oldStatus !== self::DA_HUY) {
+                $order->hoanKhoVaVoucher();
+            }
+
+            // 2. Khôi phục từ Đã hủy: kiểm tra tồn kho trước khi trừ (chống âm kho)
+            if ($oldStatus === self::DA_HUY && $newStatus !== self::DA_HUY) {
+                if ($oldPayment === self::TT_DA_HOAN_TIEN) {
+                    throw new \RuntimeException('Đơn hàng đã hoàn tiền cho khách, không thể khôi phục. Vui lòng tạo đơn mới.');
+                }
+
+                foreach ($order->chiTiets()->get() as $ct) {
+                    $sach = Sach::where('MaSach', $ct->MaSach)->lockForUpdate()->first();
+                    if (! $sach || $sach->SoLuongTon < $ct->SoLuong) {
+                        $tenSach = $sach ? $sach->TenSach : "ID #{$ct->MaSach}";
+                        $tonHienTai = $sach ? $sach->SoLuongTon : 0;
+                        throw new \RuntimeException("Không thể khôi phục đơn hàng: Sách '{$tenSach}' không đủ tồn kho (Cần {$ct->SoLuong}, kho còn {$tonHienTai}).");
+                    }
+                    $sach->decrement('SoLuongTon', $ct->SoLuong);
+                }
+
+                if (! empty($order->MaGiamGia)) {
+                    MaGiamGia::where('Code', $order->MaGiamGia)->increment('DaSuDung', 1);
+                }
+            }
+
+            $order->TrangThai = $newStatus;
+            $order->TrangThaiThanhToan = self::xacDinhThanhToan($oldStatus, $newStatus, $oldPayment, $paymentStatus);
+            $order->save();
+
+            $this->dongBoTu($order);
+        });
+    }
+
+    /**
+     * Quy tắc trạng thái thanh toán theo trạng thái đơn
+     */
+    protected static function xacDinhThanhToan(string $oldStatus, string $newStatus, string $oldPayment, ?string $input): string
+    {
+        $p = $input ?? $oldPayment;
+        $refundStates = [self::TT_CAN_HOAN_TIEN, self::TT_DA_HOAN_TIEN];
+
+        // Đã giao = đã thu tiền (COD bưu tá thu / CK đã nhận)
+        if ($newStatus === self::DA_GIAO) {
+            return self::TT_DA_THANH_TOAN;
+        }
+
+        if ($newStatus === self::DA_HUY) {
+            if ($oldPayment === self::TT_DA_HOAN_TIEN) {
+                return self::TT_DA_HOAN_TIEN; // Đã trả tiền cho khách thì không quay lại được
+            }
+            if ($p === self::TT_DA_THANH_TOAN || ($oldStatus !== self::DA_HUY && $oldPayment === self::TT_DA_THANH_TOAN)) {
+                return self::TT_CAN_HOAN_TIEN;
+            }
+            if ($oldPayment === self::TT_CAN_HOAN_TIEN && ! in_array($p, $refundStates, true)) {
+                return self::TT_CAN_HOAN_TIEN; // Vẫn còn nợ khách
+            }
+
+            return $p;
+        }
+
+        // Đơn đang hoạt động
+        if (in_array($p, $refundStates, true)) {
+            if ($oldPayment === self::TT_CAN_HOAN_TIEN) {
+                return self::TT_DA_THANH_TOAN; // Khôi phục đơn chưa hoàn tiền -> tiền khách vẫn ở shop
+            }
+            throw new \RuntimeException('Chỉ đơn đã hủy mới có trạng thái hoàn tiền.');
+        }
+
+        return $p;
+    }
+
+    /**
+     * Admin xóa 1 món lẻ trong đơn: hoàn kho & tính lại tiền theo quy tắc voucher lúc đặt.
+     * Ném \RuntimeException nếu không hợp lệ.
+     */
+    public function xoaMon(int $maSach): void
+    {
+        DB::transaction(function () use ($maSach) {
+            $order = $this->khoaBanGhi();
+
+            if ($order->laDaGiao() || $order->laDaHuy()) {
+                throw new \RuntimeException('Không thể xóa món trong đơn đã giao hoặc đã hủy.');
+            }
+
+            if ($order->laDaThanhToan()) {
+                throw new \RuntimeException('Đơn hàng đã thanh toán, không thể bớt món (sẽ lệch tiền khách đã trả). Hãy hủy đơn và hoàn tiền nếu cần.');
+            }
+
+            $chiTiet = ChiTietDonHang::where('MaDH', $order->MaDH)->where('MaSach', $maSach)->first();
+            if (! $chiTiet) {
+                throw new \RuntimeException('Không tìm thấy sản phẩm trong đơn hàng.');
+            }
+
+            Sach::where('MaSach', $maSach)->increment('SoLuongTon', $chiTiet->SoLuong);
+            ChiTietDonHang::where('MaDH', $order->MaDH)->where('MaSach', $maSach)->delete();
+
+            $remaining = ChiTietDonHang::where('MaDH', $order->MaDH)->get();
+
+            if ($remaining->isEmpty()) {
+                if (! empty($order->MaGiamGia)) {
+                    MaGiamGia::where('Code', $order->MaGiamGia)
+                        ->where('DaSuDung', '>', 0)
+                        ->decrement('DaSuDung', 1);
+                }
+                $order->PhiVanChuyen = 0;
+                $order->SoTienGiam = 0;
+                $order->TongTien = 0;
+                $order->TrangThai = self::DA_HUY;
+            } else {
+                $subtotal = (float) $remaining->sum(fn ($item) => $item->SoLuong * $item->DonGia);
+                $discount = $order->tinhLaiGiamGia($subtotal);
+
+                $order->SoTienGiam = $discount;
+                $order->PhiVanChuyen = self::tinhPhiVanChuyen($subtotal);
+                $order->TongTien = max(0, $subtotal - $discount) + $order->PhiVanChuyen;
+            }
+
+            $order->save();
+            $this->dongBoTu($order);
+        });
+    }
+
+    /**
+     * Tính lại tiền giảm khi đơn thay đổi, dùng quy tắc voucher đã chụp lúc đặt hàng.
+     * Nếu không còn đạt đơn tối thiểu -> gỡ voucher & hoàn lượt dùng.
+     */
+    protected function tinhLaiGiamGia(float $subtotal): float
+    {
+        if (empty($this->MaGiamGia)) {
+            return 0;
+        }
+
+        $rule = $this->ThongTinGiamGia;
+        $coupon = MaGiamGia::where('Code', $this->MaGiamGia)->first();
+
+        if (! $rule && $coupon) {
+            // Đơn cũ (trước khi có snapshot): dùng cấu hình voucher hiện tại
+            $rule = $coupon->snapshot();
+        }
+
+        if (! $rule) {
+            // Đơn cũ và voucher đã bị xóa: giữ nguyên số tiền giảm, không để khách bị tăng tiền
+            return (float) min((float) $this->SoTienGiam, $subtotal);
+        }
+
+        $discount = MaGiamGia::tinhGiamTheoQuyTac($rule, $subtotal);
+        if ($discount !== null) {
+            return $discount;
+        }
+
+        // Không còn đủ điều kiện đơn tối thiểu -> gỡ voucher và hoàn lượt dùng
+        if ($coupon && $coupon->DaSuDung > 0) {
+            $coupon->decrement('DaSuDung', 1);
+        }
+        $this->MaGiamGia = null;
+        $this->ThongTinGiamGia = null;
+
+        return 0;
     }
 }

@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="300" height="420" viewBox="0 0 300 420">
+  <rect width="300" height="420" fill="#ede6d6" />
+  <rect x="0" y="0" width="16" height="420" fill="#000000" fill-opacity="0.18" />
+  <line x1="16" y1="0" x2="16" y2="420" stroke="#ffffff" stroke-opacity="0.14" stroke-width="1" />
+  <text x="160" y="64" text-anchor="middle" font-family="Arial, sans-serif" font-size="9.5" font-weight="700" letter-spacing="1.8" fill="#8c3b2b">NGOẠI THƯƠNG</text>
+  <text x="160" y="88" text-anchor="middle" font-family="Georgia, 'Times New Roman', serif" font-size="12.5" font-style="italic" fill="#292524" opacity="0.82">TS. Trần Văn Hùng</text>
+  <text x="160" y="160" text-anchor="middle" font-family="Georgia, 'Times New Roman', serif" font-size="23" font-weight="700" fill="#292524">Vận Tải Đường Biển</text>
+<text x="160" y="192" text-anchor="middle" font-family="Georgia, 'Times New Roman', serif" font-size="23" font-weight="700" fill="#292524">&amp; Bảo Hiểm Hàng</text>
+<text x="160" y="224" text-anchor="middle" font-family="Georgia, 'Times New Roman', serif" font-size="23" font-weight="700" fill="#292524">Hóa</text>
+
+    <rect x="276" y="0" width="24" height="420" fill="#8c3b2b" opacity="0.88" />
+  <line x1="48" y1="108" x2="108" y2="108" stroke="#8c3b2b" stroke-width="3" />
+  <line x1="48" y1="348" x2="250" y2="348" stroke="#8c3b2b" stroke-width="1" opacity="0.5" />
+  <text x="150" y="380" text-anchor="middle" font-family="Arial, sans-serif" font-size="10.5" font-weight="700" letter-spacing="1.5" fill="#292524" opacity="0.75">NXB Tài Chính</text>
+</svg>

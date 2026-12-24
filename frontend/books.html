@@ -4,17 +4,12 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Tất Cả Sách - Bookstore Trực Tuyến</title>
-    <!-- Google Fonts: Plus Jakarta Sans -->
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
-    <!-- Bootstrap 5 CSS -->
+    <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&family=Lora:ital,wght@0,500;0,600;0,700;1,400&display=swap" rel="stylesheet">
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
-    <!-- Bootstrap Icons -->
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css">
-    <!-- SweetAlert2 -->
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/sweetalert2@11/dist/sweetalert2.min.css">
-    <!-- Custom Design System CSS -->
     <link rel="stylesheet" href="/assets/css/style.css">
 </head>
 <body>
@@ -34,38 +29,32 @@
     </div>
 
     <!-- 2. Header Navbar -->
-    <nav class="navbar navbar-expand-lg navbar-dark navbar-custom sticky-top">
+    <nav class="navbar navbar-expand-lg navbar-light navbar-custom sticky-top">
         <div class="container">
             <a class="brand-logo" href="/index.html">
                 <div class="brand-icon-wrapper">
                     <i class="bi bi-book-half"></i>
                 </div>
                 <div>
-                    <span>Bookstore</span>
-                    <span class="brand-subtext">Tri Thức Cho Mọi Nhà</span>
+                    <span class="brand-name">Bookstore</span><span class="brand-subtext">Hiệu sách trực tuyến</span>
                 </div>
             </a>
 
-            <button class="navbar-toggler border-0 text-light" type="button" data-bs-toggle="collapse" data-bs-target="#navbarMain">
-                <i class="bi bi-list fs-2"></i>
+            <button class="navbar-toggler border shadow-none" type="button" data-bs-toggle="collapse" data-bs-target="#navbarMain"><span class="navbar-toggler-icon"></span>
             </button>
 
             <div class="collapse navbar-collapse" id="navbarMain">
                 <ul class="navbar-nav me-auto mb-2 mb-lg-0 ms-lg-3">
-                    <li class="nav-item">
-                        <a class="nav-link" href="/index.html"><i class="bi bi-house-door"></i>Trang chủ</a>
-                    </li>
-                    <li class="nav-item">
-                        <a class="nav-link active" href="/books.html"><i class="bi bi-grid"></i>Tất cả sách</a>
-                    </li>
-                    <li class="nav-item">
-                        <a class="nav-link sale-nav-link" href="/books.html?is_sale=true">
-                            <i class="bi bi-fire text-danger"></i>Khuyến mãi
-                        </a>
-                    </li>
+                    <li class="nav-item"><a class="nav-link" href="/index.html"><i class="bi bi-house-door"></i>Trang chủ</a></li>
+                    <li class="nav-item"><a class="nav-link active" href="/books.html"><i class="bi bi-grid"></i>Tất cả sách</a></li>
+                    <li class="nav-item"><a class="nav-link sale-nav-link" href="/books.html?is_sale=true"><i class="bi bi-fire text-danger"></i>Khuyến mãi</a></li>
                 </ul>
 
                 <div class="d-flex align-items-center gap-3">
+                    <a href="/wishlist.html" class="header-action-btn" title="Tủ sách yêu thích">
+                        <i class="bi bi-heart fs-5"></i>
+                        <span id="wishlistBadge" class="header-cart-badge">0</span>
+                    </a>
                     <a href="/cart.html" class="header-action-btn" title="Giỏ hàng của bạn">
                         <i class="bi bi-bag fs-5"></i>
                         <span id="cartBadge" class="header-cart-badge">0</span>
@@ -78,7 +67,6 @@
 
     <!-- Main Content -->
     <main class="container my-4">
-        <!-- Breadcrumb -->
         <nav aria-label="breadcrumb" class="mb-4">
             <ol class="breadcrumb py-2 px-3 bg-white rounded-3 border shadow-xs small">
                 <li class="breadcrumb-item"><a href="/index.html" class="text-decoration-none text-muted"><i class="bi bi-house-door me-1"></i>Trang chủ</a></li>
@@ -93,7 +81,7 @@
                     <div class="card-body p-4">
                         <div class="d-flex justify-content-between align-items-center mb-3 pb-2 border-bottom">
                             <h6 class="fw-bold m-0 d-flex align-items-center text-dark">
-                                <i class="bi bi-funnel-fill text-primary me-2"></i>Bộ Lọc Sách
+                                <i class="bi bi-funnel-fill text-primary me-2"></i>Bộ Lọc Chuyên Sâu
                             </h6>
                             <button class="btn btn-link btn-sm text-decoration-none p-0 text-danger fw-semibold" onclick="resetFilters()">
                                 <i class="bi bi-arrow-counterclockwise"></i> Đặt lại
@@ -119,6 +107,14 @@
                             </select>
                         </div>
 
+                        <!-- Loại sách / Định dạng bìa -->
+                        <div class="mb-3">
+                            <label class="form-label small fw-bold text-secondary">Định dạng / Loại sách</label>
+                            <select id="filterType" class="form-select form-select-sm rounded-3" onchange="applyFilters()">
+                                <option value="">-- Tất cả định dạng --</option>
+                            </select>
+                        </div>
+
                         <!-- Tác giả -->
                         <div class="mb-3">
                             <label class="form-label small fw-bold text-secondary">Tác giả</label>
@@ -135,12 +131,36 @@
                             </select>
                         </div>
 
-                        <!-- Khuyến mãi Switch -->
+                        <!-- Khoảng giá thực bán -->
+                        <div class="mb-3">
+                            <label class="form-label small fw-bold text-secondary">Khoảng giá (VNĐ)</label>
+                            <div class="d-flex align-items-center gap-1 mb-2">
+                                <input id="filterMinPrice" type="number" min="0" step="10000" class="form-control form-control-sm rounded-3" placeholder="Từ">
+                                <span class="text-muted small">-</span>
+                                <input id="filterMaxPrice" type="number" min="0" step="10000" class="form-control form-control-sm rounded-3" placeholder="Đến">
+                            </div>
+                            <div class="d-flex flex-wrap gap-1 mb-2">
+                                <button type="button" class="btn btn-outline-secondary btn-sm py-0 px-2" style="font-size: 0.72rem;" onclick="setPriceRange('', 100000)">&lt; 100K</button>
+                                <button type="button" class="btn btn-outline-secondary btn-sm py-0 px-2" style="font-size: 0.72rem;" onclick="setPriceRange(100000, 200000)">100K - 200K</button>
+                                <button type="button" class="btn btn-outline-secondary btn-sm py-0 px-2" style="font-size: 0.72rem;" onclick="setPriceRange(200000, '')">&gt; 200K</button>
+                            </div>
+                            <button type="button" class="btn btn-outline-primary btn-sm w-100 rounded-pill fw-semibold" onclick="applyFilters()">
+                                Áp dụng khoảng giá
+                            </button>
+                        </div>
+
+                        <!-- Khuyến mãi & Còn hàng Switch -->
                         <div class="p-3 bg-light rounded-3 mt-3">
-                            <div class="form-check form-switch m-0">
+                            <div class="form-check form-switch mb-2">
                                 <input class="form-check-input" type="checkbox" id="filterSaleOnly" onchange="applyFilters()">
                                 <label class="form-check-label small fw-bold text-danger ms-1" for="filterSaleOnly">
-                                    <i class="bi bi-fire me-1"></i>Chỉ sách giảm giá sốc
+                                    <i class="bi bi-fire me-1"></i>Chỉ sách đang giảm giá
+                                </label>
+                            </div>
+                            <div class="form-check form-switch m-0">
+                                <input class="form-check-input" type="checkbox" id="filterInStock" onchange="applyFilters()">
+                                <label class="form-check-label small fw-semibold text-success ms-1" for="filterInStock">
+                                    <i class="bi bi-check-circle me-1"></i>Chỉ sách còn hàng
                                 </label>
                             </div>
                         </div>
@@ -171,9 +191,11 @@
                             <label class="small text-muted text-nowrap fw-semibold">Sắp xếp:</label>
                             <select id="sortSelect" class="form-select form-select-sm rounded-3" style="width: auto;" onchange="applyFilters()">
                                 <option value="newest">Mới nhất phát hành</option>
-                                <option value="price_asc">Giá: Thấp đến Cao</option>
-                                <option value="price_desc">Giá: Cao đến Thấp</option>
-                                <option value="discount">Giảm giá nhiều nhất</option>
+                                <option value="best_selling">Bán chạy nhất</option>
+                                <option value="rating">Đánh giá cao nhất</option>
+                                <option value="price_asc">Giá bán: Thấp đến Cao</option>
+                                <option value="price_desc">Giá bán: Cao đến Thấp</option>
+                                <option value="discount">% Giảm giá nhiều nhất</option>
                             </select>
                         </div>
                     </div>
@@ -202,9 +224,7 @@
         </div>
     </footer>
 
-    <!-- Bootstrap Bundle JS -->
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
-    <!-- SweetAlert2 -->
     <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
     <script src="/assets/js/api.js"></script>
     <script src="/assets/js/common.js"></script>
@@ -217,107 +237,58 @@
             return {
                 q: urlParams.get('q') || '',
                 category_id: urlParams.get('category_id') || urlParams.get('category') || '',
+                type_id: urlParams.get('type_id') || '',
                 author_id: urlParams.get('author_id') || '',
                 publisher_id: urlParams.get('publisher_id') || '',
+                min_price: urlParams.get('min_price') || '',
+                max_price: urlParams.get('max_price') || '',
                 is_sale: urlParams.get('is_sale') === 'true',
+                in_stock: urlParams.get('in_stock') === 'true',
                 sort: urlParams.get('sort') || 'newest',
                 page: parseInt(urlParams.get('page')) || 1
             };
         }
 
+        function setPriceRange(min, max) {
+            document.getElementById('filterMinPrice').value = min;
+            document.getElementById('filterMaxPrice').value = max;
+            applyFilters();
+        }
+
         async function loadFilterOptions() {
             try {
-                // 1. Categories
-                const catRes = await api.get('/danhmuc');
+                const [catRes, typeRes, authRes, pubRes] = await Promise.all([
+                    api.get('/danhmuc'),
+                    api.get('/loaisach'),
+                    api.get('/tacgia'),
+                    api.get('/nhaxuatban')
+                ]);
+
                 if (catRes.success && catRes.data) {
                     const select = document.getElementById('filterCategory');
                     catRes.data.list.forEach(c => {
-                        const opt = document.createElement('option');
-                        opt.value = c.MaDanhMuc;
-                        opt.textContent = c.TenDanhMuc;
-                        select.appendChild(opt);
+                        const prefix = c.ParentID ? '↳ ' : '';
+                        select.add(new Option(`${prefix}${c.TenDanhMuc}`, c.MaDanhMuc));
                     });
                 }
 
-                // 2. Authors
-                const authRes = await api.get('/tacgia');
+                if (typeRes.success && typeRes.data) {
+                    const select = document.getElementById('filterType');
+                    typeRes.data.forEach(t => select.add(new Option(t.TenLoaiSach, t.MaLoaiSach)));
+                }
+
                 if (authRes.success && authRes.data) {
                     const select = document.getElementById('filterAuthor');
-                    authRes.data.forEach(a => {
-                        const opt = document.createElement('option');
-                        opt.value = a.MaTG;
-                        opt.textContent = a.TenTG;
-                        select.appendChild(opt);
-                    });
+                    authRes.data.forEach(a => select.add(new Option(a.TenTG, a.MaTG)));
                 }
 
-                // 3. Publishers
-                const pubRes = await api.get('/nhaxuatban');
                 if (pubRes.success && pubRes.data) {
                     const select = document.getElementById('filterPublisher');
-                    pubRes.data.forEach(p => {
-                        const opt = document.createElement('option');
-                        opt.value = p.MaNXB;
-                        opt.textContent = p.TenNXB;
-                        select.appendChild(opt);
-                    });
+                    pubRes.data.forEach(p => select.add(new Option(p.TenNXB, p.MaNXB)));
                 }
             } catch (e) {
                 console.error('Error loading filters:', e);
             }
-        }
-
-        function renderBookCard(book) {
-            const hasSale = book.IsSale && book.GiaSale;
-            const currentPrice = hasSale ? book.GiaSale : book.GiaBan;
-            const originalPrice = hasSale ? `<span class="price-original">${formatMoney(book.GiaBan)}</span>` : '';
-            const discountPercent = book.PhanTramGiamGia || (hasSale ? Math.round((1 - book.GiaSale / book.GiaBan) * 100) : 0);
-            const saleBadge = (discountPercent > 0) ? `<div class="badge-discount-tag">-${discountPercent}%</div>` : '';
-            const freeshipBadge = (currentPrice >= 150000) ? `<div class="badge-freeship-tag"><i class="bi bi-truck me-1"></i>Freeship</div>` : '';
-            const authorName = (book.tac_gia && book.tac_gia.TenTG) ? book.tac_gia.TenTG : 'Tác giả chọn lọc';
-            const categoryName = (book.danh_muc && book.danh_muc.TenDanhMuc) ? book.danh_muc.TenDanhMuc : 'Sách Tuyển Chọn';
-            const imgUrl = book.AnhBia || 'https://images.unsplash.com/photo-1543002588-bfa74002ed7e?w=500&q=80';
-
-            return `
-                <div class="col-6 col-md-4">
-                    <div class="book-card">
-                        <div class="book-img-wrapper">
-                            ${saleBadge}
-                            ${freeshipBadge}
-                            <a href="/book-detail.html?id=${book.MaSach}" class="d-flex align-items-center justify-content-center h-100 w-100">
-                                <img src="${imgUrl}" alt="${book.TenSach}" onerror="this.src='https://images.unsplash.com/photo-1543002588-bfa74002ed7e?w=500&q=80'">
-                            </a>
-                        </div>
-                        <div class="book-card-body">
-                            <div>
-                                <span class="book-category-label">${categoryName}</span>
-                                <h6 class="mb-1">
-                                    <a href="/book-detail.html?id=${book.MaSach}" class="book-title" title="${book.TenSach}">
-                                        ${book.TenSach}
-                                    </a>
-                                </h6>
-                                <div class="book-author">
-                                    <i class="bi bi-pen"></i> ${authorName}
-                                </div>
-                                <div class="book-rating-wrap">
-                                    <span class="book-rating-stars">★★★★★</span>
-                                    <span class="book-sold-count">4.9 (100+)</span>
-                                </div>
-                            </div>
-                            
-                            <div>
-                                <div class="book-price-row">
-                                    <span class="price-current">${formatMoney(currentPrice)}</span>
-                                    ${originalPrice}
-                                </div>
-                                <button class="btn-quick-add" onclick="quickAddToCart(${book.MaSach})">
-                                    <i class="bi bi-cart-plus"></i> Thêm vào giỏ
-                                </button>
-                            </div>
-                        </div>
-                    </div>
-                </div>
-            `;
         }
 
         async function quickAddToCart(maSach) {
@@ -353,9 +324,13 @@
 
             document.getElementById('filterKeyword').value = params.q;
             document.getElementById('filterCategory').value = params.category_id;
+            document.getElementById('filterType').value = params.type_id;
             document.getElementById('filterAuthor').value = params.author_id;
             document.getElementById('filterPublisher').value = params.publisher_id;
+            document.getElementById('filterMinPrice').value = params.min_price;
+            document.getElementById('filterMaxPrice').value = params.max_price;
             document.getElementById('filterSaleOnly').checked = params.is_sale;
+            document.getElementById('filterInStock').checked = params.in_stock;
             document.getElementById('sortSelect').value = params.sort;
 
             const grid = document.getElementById('booksGrid');
@@ -365,9 +340,13 @@
                 const res = await api.get('/sach', {
                     q: params.q,
                     category_id: params.category_id,
+                    type_id: params.type_id,
                     author_id: params.author_id,
                     publisher_id: params.publisher_id,
+                    min_price: params.min_price,
+                    max_price: params.max_price,
                     is_sale: params.is_sale ? true : null,
+                    in_stock: params.in_stock ? true : null,
                     sort: params.sort,
                     page: params.page,
                     per_page: 9
@@ -387,7 +366,8 @@
                             </div>
                         `;
                     } else {
-                        grid.innerHTML = res.data.map(renderBookCard).join('');
+                        grid.innerHTML = res.data.map(b => buildBookCardHtml(b, { colClass: 'col-6 col-md-4' })).join('');
+                        refreshWishlistButtons();
                     }
 
                     if (res.pagination) {
@@ -405,7 +385,6 @@
             container.innerHTML = '';
             if (!pg || pg.last_page <= 1) return;
 
-            // Previous
             container.innerHTML += `
                 <li class="page-item ${pg.current_page === 1 ? 'disabled' : ''}">
                     <button class="page-link rounded-3" onclick="goToPage(${pg.current_page - 1})"><i class="bi bi-chevron-left"></i></button>
@@ -420,7 +399,6 @@
                 `;
             }
 
-            // Next
             container.innerHTML += `
                 <li class="page-item ${pg.current_page === pg.last_page ? 'disabled' : ''}">
                     <button class="page-link rounded-3" onclick="goToPage(${pg.current_page + 1})"><i class="bi bi-chevron-right"></i></button>
@@ -437,17 +415,25 @@
         function applyFilters() {
             const q = document.getElementById('filterKeyword').value.trim();
             const cat = document.getElementById('filterCategory').value;
+            const type = document.getElementById('filterType').value;
             const auth = document.getElementById('filterAuthor').value;
             const pub = document.getElementById('filterPublisher').value;
+            const minP = document.getElementById('filterMinPrice').value.trim();
+            const maxP = document.getElementById('filterMaxPrice').value.trim();
             const sale = document.getElementById('filterSaleOnly').checked;
+            const stock = document.getElementById('filterInStock').checked;
             const sort = document.getElementById('sortSelect').value;
 
             const urlParams = new URLSearchParams();
             if (q) urlParams.set('q', q);
             if (cat) urlParams.set('category_id', cat);
+            if (type) urlParams.set('type_id', type);
             if (auth) urlParams.set('author_id', auth);
             if (pub) urlParams.set('publisher_id', pub);
+            if (minP) urlParams.set('min_price', minP);
+            if (maxP) urlParams.set('max_price', maxP);
             if (sale) urlParams.set('is_sale', 'true');
+            if (stock) urlParams.set('in_stock', 'true');
             if (sort) urlParams.set('sort', sort);
             urlParams.set('page', '1');
 

@@ -1,0 +1,11 @@
+.git
+.github
+backend
+TaiLieu
+*.log
+*.bat
+README.md
+render.yaml
+docker-compose*.yml
+.wrangler
+node_modules

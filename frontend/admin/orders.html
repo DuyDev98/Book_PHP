@@ -24,6 +24,8 @@
             <li class="nav-item"><a class="nav-link" href="/admin/authors.html"><i class="bi bi-person-lines-fill"></i> Quản Lý Tác Giả</a></li>
             <li class="nav-item"><a class="nav-link" href="/admin/publishers.html"><i class="bi bi-building"></i> Quản Lý NXB</a></li>
             <li class="nav-item"><a class="nav-link active" href="/admin/orders.html"><i class="bi bi-receipt"></i> Quản Lý Đơn Hàng</a></li>
+            <li class="nav-item"><a class="nav-link" href="/admin/coupons.html"><i class="bi bi-ticket-perforated"></i> Quản Lý Mã Giảm Giá</a></li>
+            <li class="nav-item"><a class="nav-link" href="/admin/customers.html"><i class="bi bi-people"></i> Quản Lý Khách Hàng</a></li>
             <li class="nav-item"><a class="nav-link" href="/admin/comments.html"><i class="bi bi-chat-dots"></i> Kiểm Duyệt Bình Luận</a></li>
             <li class="nav-item mt-4 border-top border-secondary pt-3"><a class="nav-link text-warning" href="/index.html"><i class="bi bi-shop"></i> Xem Trang Khách Hàng</a></li>
         </ul>
@@ -42,10 +44,10 @@
             <div class="card shadow-sm border-0 rounded-4 mb-4">
                 <div class="card-body p-3">
                     <div class="row g-2 align-items-center">
-                        <div class="col-md-5">
+                        <div class="col-md-4">
                             <input id="searchOrderInput" type="text" class="form-control" placeholder="Tìm mã đơn (#123), tên khách, SĐT..." onkeyup="if(event.key==='Enter') loadAdminOrders(1)">
                         </div>
-                        <div class="col-md-4">
+                        <div class="col-md-3">
                             <select id="filterStatus" class="form-select" onchange="loadAdminOrders(1)">
                                 <option value="">-- Tất cả trạng thái đơn --</option>
                                 <option value="ChoDuyet">ChoDuyet (Chờ duyệt đơn)</option>
@@ -56,8 +58,15 @@
                             </select>
                         </div>
                         <div class="col-md-3">
+                            <select id="filterPaymentMethod" class="form-select" onchange="loadAdminOrders(1)">
+                                <option value="">-- Mọi phương thức TT --</option>
+                                <option value="COD">Tiền mặt (COD)</option>
+                                <option value="VIETQR">Chuyển khoản VietQR</option>
+                            </select>
+                        </div>
+                        <div class="col-md-2">
                             <button class="btn btn-outline-primary w-100" onclick="loadAdminOrders(1)">
-                                <i class="bi bi-search me-1"></i>Lọc đơn hàng
+                                <i class="bi bi-search me-1"></i>Lọc
                             </button>
                         </div>
                     </div>
@@ -73,7 +82,7 @@
                                 <th>Mã Đơn</th>
                                 <th>Khách Hàng</th>
                                 <th>Ngày Đặt</th>
-                                <th>Địa Chỉ Giao</th>
+                                <th>Thanh Toán</th>
                                 <th>Tổng Tiền</th>
                                 <th>Trạng Thái</th>
                                 <th>Thao Tác</th>
@@ -114,16 +123,34 @@
     <script src="/assets/js/common.js"></script>
 
     <script>
-        let currentViewingOrderId = null;
+        let currentOrderDetail = null;
+
+        function renderPaymentCell(o) {
+            const method = (o.PhuongThucThanhToan || 'COD').toUpperCase();
+            const pStatus = o.TrangThaiThanhToan || 'ChuaThanhToan';
+            let badge = '<span class="badge bg-light text-secondary border">Thu hộ COD</span>';
+            if (pStatus === 'CanHoanTien') {
+                badge = '<span class="badge bg-danger-subtle text-danger border border-danger-subtle">Cần hoàn tiền</span>';
+            } else if (pStatus === 'DaHoanTien') {
+                badge = '<span class="badge bg-info-subtle text-info-emphasis border">Đã hoàn tiền</span>';
+            } else if (pStatus === 'DaThanhToan' || o.TrangThai === 'Đã giao') {
+                badge = '<span class="badge bg-success-subtle text-success">Đã TT</span>';
+            } else if (method === 'VIETQR') {
+                badge = '<span class="badge bg-warning-subtle text-warning-emphasis">Chờ xác nhận CK</span>';
+            }
+            return `<div class="small fw-bold">${escapeHtml(method)}</div>${badge}`;
+        }
 
         async function loadAdminOrders(page = 1) {
             const search = document.getElementById('searchOrderInput').value.trim();
             const status = document.getElementById('filterStatus').value;
+            const paymentMethod = document.getElementById('filterPaymentMethod').value;
 
             try {
                 const res = await api.get('/admin/orders', {
                     search: search,
                     status: status,
+                    payment_method: paymentMethod,
                     page: page,
                     per_page: 10
                 });
@@ -148,18 +175,21 @@
                 <tr>
                     <td class="fw-bold text-primary">#${o.MaDH}</td>
                     <td>
-                        <strong>${o.khach_hang ? o.khach_hang.HoTen : 'Khách vãng lai'}</strong>
-                        <small class="d-block text-muted">${o.khach_hang ? (o.khach_hang.SDienThoai || '') : ''}</small>
+                        <strong>${escapeHtml(o.khach_hang ? o.khach_hang.HoTen : 'Khách vãng lai')}</strong>
+                        <small class="d-block text-muted">${escapeHtml(o.khach_hang ? (o.khach_hang.SDienThoai || '') : '')}</small>
                     </td>
                     <td><small>${formatDate(o.NgayDat)}</small></td>
-                    <td><small class="d-inline-block text-truncate" style="max-width: 220px;" title="${o.DiaChiGiaoHang}">${o.DiaChiGiaoHang}</small></td>
-                    <td class="fw-bold text-danger">${formatMoney(o.TongTien)}</td>
+                    <td>${renderPaymentCell(o)}</td>
                     <td>
-                        <span class="badge badge-status badge-${o.TrangThai.replace(/\s+/g, '')}">${o.TrangThai}</span>
+                        <div class="fw-bold text-danger">${formatMoney(o.TongTien)}</div>
+                        ${Number(o.SoTienGiam) > 0 ? `<small class="text-success">-${formatMoney(o.SoTienGiam)} (${escapeHtml(o.MaGiamGia || '')})</small>` : ''}
+                    </td>
+                    <td>
+                        <span class="badge badge-status badge-${o.TrangThai.replace(/\s+/g, '')}">${escapeHtml(o.TrangThai)}</span>
                     </td>
                     <td>
                         <button class="btn btn-sm btn-primary" onclick="viewOrderDetail(${o.MaDH})">
-                            <i class="bi bi-eye me-1"></i>Chi tiết
+                            <i class="bi bi-eye me-1"></i>Xử lý
                         </button>
                     </td>
                 </tr>
@@ -184,33 +214,39 @@
         }
 
         async function viewOrderDetail(id) {
-            currentViewingOrderId = id;
-            document.getElementById('detailModalTitle').textContent = `Chi Tiết Đơn Hàng #${id}`;
+            document.getElementById('detailModalTitle').textContent = `Chi Tiết & Xử Lý Đơn Hàng #${id}`;
             const body = document.getElementById('detailModalBody');
             body.innerHTML = '<div class="text-center py-4"><div class="spinner-border text-primary"></div></div>';
-            new bootstrap.Modal(document.getElementById('orderDetailModal')).show();
+
+            const modalEl = document.getElementById('orderDetailModal');
+            let modalInst = bootstrap.Modal.getInstance(modalEl);
+            if (!modalInst) modalInst = new bootstrap.Modal(modalEl);
+            modalInst.show();
 
             try {
                 const res = await api.get(`/orders/${id}`);
                 if (res.success && res.data) {
+                    currentOrderDetail = res.data;
                     renderDetailModalContent(res.data);
                 }
             } catch (err) {
-                body.innerHTML = `<div class="alert alert-danger">Lỗi: ${err.message}</div>`;
+                body.innerHTML = `<div class="alert alert-danger">Lỗi: ${escapeHtml(err.message)}</div>`;
             }
         }
 
         function renderDetailModalContent(o) {
-            const canModifyItems = !['Đã giao', 'DaGiao', 'Đã hủy', 'DaHuy'].includes(o.TrangThai);
+            const pStatus = o.TrangThaiThanhToan || 'ChuaThanhToan';
+            const canModifyItems = !['Đã giao', 'DaGiao', 'Đã hủy', 'DaHuy'].includes(o.TrangThai)
+                && pStatus !== 'DaThanhToan';
             const items = (o.chi_tiets || []).map(item => {
                 const b = item.sach || {};
                 return `
                     <tr>
                         <td style="width: 50px;">
-                            <img src="${b.AnhBia || 'https://images.unsplash.com/photo-1543002588-bfa74002ed7e?w=500&q=80'}" class="rounded" style="width: 40px; height: 55px; object-fit: cover;" onerror="this.src='https://images.unsplash.com/photo-1543002588-bfa74002ed7e?w=500&q=80'">
+                            <img src="${escapeHtml(b.AnhBia || 'https://images.unsplash.com/photo-1543002588-bfa74002ed7e?w=500&q=80')}" class="rounded" style="width: 40px; height: 55px; object-fit: cover;" onerror="this.src='https://images.unsplash.com/photo-1543002588-bfa74002ed7e?w=500&q=80'">
                         </td>
                         <td>
-                            <strong>${b.TenSach || 'Sách'}</strong>
+                            <strong>${escapeHtml(b.TenSach || 'Sách')}</strong>
                         </td>
                         <td class="text-center">${item.SoLuong}</td>
                         <td class="text-end">${formatMoney(item.DonGia)}</td>
@@ -226,24 +262,34 @@
                 `;
             }).join('');
 
+            const isCancelled = ['Đã hủy', 'DaHuy'].includes(o.TrangThai);
+            const showRefundOptions = isCancelled || ['CanHoanTien', 'DaHoanTien'].includes(pStatus);
+
             const html = `
+                <div class="d-flex justify-content-end mb-3">
+                    <button type="button" class="btn btn-outline-dark btn-sm fw-semibold" onclick="printCurrentOrderSlip()">
+                        <i class="bi bi-printer me-1"></i>In Phiếu Giao Hàng / Hóa Đơn
+                    </button>
+                </div>
+
                 <!-- Thông tin khách & giao hàng -->
                 <div class="row g-3 mb-4 bg-light p-3 rounded-3">
                     <div class="col-md-6">
                         <small class="text-muted d-block">Khách hàng:</small>
-                        <strong class="text-dark">${o.khach_hang ? o.khach_hang.HoTen : 'Khách vãng lai'}</strong> (${o.khach_hang ? o.khach_hang.Username : ''})
-                        <div class="small text-muted mt-1"><i class="bi bi-telephone me-1"></i>${o.khach_hang ? o.khach_hang.SDienThoai : '-'}</div>
+                        <strong class="text-dark">${escapeHtml(o.khach_hang ? o.khach_hang.HoTen : 'Khách vãng lai')}</strong> (${escapeHtml(o.khach_hang ? o.khach_hang.Username : '')})
+                        <div class="small text-muted mt-1"><i class="bi bi-telephone me-1"></i>${escapeHtml(o.khach_hang ? (o.khach_hang.SDienThoai || '-') : '-')}</div>
+                        <div class="small text-primary fw-semibold mt-1"><i class="bi bi-credit-card me-1"></i>Phương thức: ${escapeHtml(o.PhuongThucThanhToan || 'COD')}</div>
                     </div>
                     <div class="col-md-6">
                         <small class="text-muted d-block">Địa chỉ nhận hàng:</small>
-                        <div class="small fw-semibold text-dark">${o.DiaChiGiaoHang}</div>
-                        ${o.GhiChuGiaoHang ? `<div class="small text-muted mt-1"><em>Ghi chú: ${o.GhiChuGiaoHang}</em></div>` : ''}
+                        <div class="small fw-semibold text-dark">${escapeHtml(o.DiaChiGiaoHang)}</div>
+                        ${o.GhiChuGiaoHang ? `<div class="small text-muted mt-1"><em>Ghi chú: ${escapeHtml(o.GhiChuGiaoHang)}</em></div>` : ''}
                     </div>
                 </div>
 
                 <!-- Danh sách món đặt -->
                 <h6 class="fw-bold mb-2">Sản phẩm trong đơn:</h6>
-                <div class="table-responsive mb-4">
+                <div class="table-responsive mb-3">
                     <table class="table table-sm align-middle">
                         <thead class="table-light">
                             <tr>
@@ -261,27 +307,44 @@
 
                 <!-- Tổng tiền -->
                 <div class="text-end mb-4 border-top pt-2">
+                    ${Number(o.SoTienGiam) > 0 ? `<div class="small text-success fw-semibold">Voucher ${escapeHtml(o.MaGiamGia || '')}: -${formatMoney(o.SoTienGiam)}</div>` : ''}
                     <div class="small text-muted">Phí ship: ${formatMoney(o.PhiVanChuyen)}</div>
                     <div class="fs-5 fw-bold text-danger">Tổng thanh toán: ${formatMoney(o.TongTien)}</div>
                 </div>
 
-                <!-- Cập nhật trạng thái đơn hàng -->
+                <!-- Cập nhật trạng thái đơn hàng & thanh toán -->
                 <div class="p-3 border rounded-3 bg-white">
-                    <label class="form-label fw-bold"><i class="bi bi-sliders me-1 text-primary"></i>Thay đổi trạng thái đơn hàng:</label>
-                    <div class="d-flex gap-2">
-                        <select id="modalStatusSelect" class="form-select">
-                            <option value="ChoDuyet" ${['ChoDuyet', 'Chờ duyệt', 'Chờ xác nhận'].includes(o.TrangThai) ? 'selected' : ''}>ChoDuyet (Chờ duyệt đơn)</option>
-                            <option value="Đang xử lý" ${['Đang xử lý', 'DangXuLy'].includes(o.TrangThai) ? 'selected' : ''}>Đang xử lý (Đóng gói)</option>
-                            <option value="Đang giao" ${['Đang giao', 'DangGiao'].includes(o.TrangThai) ? 'selected' : ''}>Đang giao hàng</option>
-                            <option value="Đã giao" ${['Đã giao', 'DaGiao'].includes(o.TrangThai) ? 'selected' : ''}>Đã giao (Chốt tính doanh thu)</option>
-                            <option value="Đã hủy" ${['Đã hủy', 'DaHuy'].includes(o.TrangThai) ? 'selected' : ''}>Đã hủy (Tự động hoàn kho)</option>
-                        </select>
-                        <button class="btn btn-primary text-nowrap fw-semibold" onclick="updateOrderStatus(${o.MaDH})">
-                            <i class="bi bi-check2 me-1"></i>Lưu trạng thái
-                        </button>
+                    <div class="row g-3 align-items-end">
+                        <div class="col-md-5">
+                            <label class="form-label small fw-bold"><i class="bi bi-truck me-1 text-primary"></i>Trạng thái vận đơn:</label>
+                            <select id="modalStatusSelect" class="form-select">
+                                <option value="ChoDuyet" ${['ChoDuyet', 'Chờ duyệt', 'Chờ xác nhận'].includes(o.TrangThai) ? 'selected' : ''}>ChoDuyet (Chờ duyệt đơn)</option>
+                                <option value="Đang xử lý" ${['Đang xử lý', 'DangXuLy'].includes(o.TrangThai) ? 'selected' : ''}>Đang xử lý (Đóng gói)</option>
+                                <option value="Đang giao" ${['Đang giao', 'DangGiao'].includes(o.TrangThai) ? 'selected' : ''}>Đang giao hàng</option>
+                                <option value="Đã giao" ${['Đã giao', 'DaGiao'].includes(o.TrangThai) ? 'selected' : ''}>Đã giao (Chốt tính doanh thu)</option>
+                                <option value="Đã hủy" ${['Đã hủy', 'DaHuy'].includes(o.TrangThai) ? 'selected' : ''}>Đã hủy (Tự động hoàn kho)</option>
+                            </select>
+                        </div>
+                        <div class="col-md-4">
+                            <label class="form-label small fw-bold"><i class="bi bi-cash-stack me-1 text-success"></i>Trạng thái thanh toán:</label>
+                            <select id="modalPayStatusSelect" class="form-select">
+                                <option value="ChuaThanhToan" ${pStatus === 'ChuaThanhToan' ? 'selected' : ''}>Chưa thanh toán (COD)</option>
+                                <option value="ChoXacNhanCK" ${pStatus === 'ChoXacNhanCK' ? 'selected' : ''}>Chờ xác nhận CK VietQR</option>
+                                <option value="DaThanhToan" ${pStatus === 'DaThanhToan' ? 'selected' : ''}>Đã thanh toán</option>
+                                ${showRefundOptions ? `
+                                    <option value="CanHoanTien" ${pStatus === 'CanHoanTien' ? 'selected' : ''}>Cần hoàn tiền cho khách</option>
+                                    <option value="DaHoanTien" ${pStatus === 'DaHoanTien' ? 'selected' : ''}>Đã hoàn tiền cho khách</option>
+                                ` : ''}
+                            </select>
+                        </div>
+                        <div class="col-md-3">
+                            <button class="btn btn-primary w-100 fw-semibold" onclick="updateOrderStatus(${o.MaDH})">
+                                <i class="bi bi-check2 me-1"></i>Cập nhật
+                            </button>
+                        </div>
                     </div>
                     <small class="text-muted d-block mt-2">
-                        <i class="bi bi-info-circle me-1"></i>Nếu chuyển sang <strong>Đã hủy</strong>, toàn bộ sách trong đơn sẽ tự động được hoàn lại vào kho. Khi chuyển sang <strong>Đã giao</strong>, đơn hàng mới được tính vào doanh thu.
+                        <i class="bi bi-info-circle me-1"></i>Nếu chuyển sang <strong>Đã hủy</strong>, toàn bộ sách và lượt dùng Voucher sẽ tự động được hoàn lại. Nếu khôi phục từ Đã hủy, hệ thống sẽ kiểm tra tồn kho trước khi trừ lại.
                     </small>
                 </div>
             `;
@@ -289,11 +352,79 @@
             document.getElementById('detailModalBody').innerHTML = html;
         }
 
+        function printCurrentOrderSlip() {
+            const o = currentOrderDetail;
+            if (!o) return;
+            const rows = (o.chi_tiets || []).map((it, idx) => `
+                <tr>
+                    <td style="padding:8px;border:1px solid #ddd;text-align:center;">${idx + 1}</td>
+                    <td style="padding:8px;border:1px solid #ddd;">${escapeHtml(it.sach ? it.sach.TenSach : 'Sách #' + it.MaSach)}</td>
+                    <td style="padding:8px;border:1px solid #ddd;text-align:center;">${it.SoLuong}</td>
+                    <td style="padding:8px;border:1px solid #ddd;text-align:right;">${formatMoney(it.DonGia)}</td>
+                    <td style="padding:8px;border:1px solid #ddd;text-align:right;">${formatMoney(it.DonGia * it.SoLuong)}</td>
+                </tr>
+            `).join('');
+
+            const win = window.open('', '_blank', 'width=840,height=720');
+            if (!win) return;
+            win.document.write(`
+                <!DOCTYPE html>
+                <html lang="vi">
+                <head>
+                    <meta charset="UTF-8">
+                    <title>Phiếu Giao Hàng #${o.MaDH}</title>
+                    <style>
+                        body { font-family: Arial, sans-serif; padding: 28px; color: #0f172a; }
+                        .top { display:flex; justify-content:space-between; border-bottom:2px solid #1e3a8a; padding-bottom:12px; margin-bottom:18px; }
+                        table { width:100%; border-collapse:collapse; margin-top:12px; }
+                    </style>
+                </head>
+                <body>
+                    <div class="top">
+                        <div>
+                            <h2 style="margin:0;color:#1e3a8a;">BOOKSTORE - PHIẾU GIAO HÀNG & HÓA ĐƠN</h2>
+                            <small>55 Giải Phóng, Hai Bà Trưng, Hà Nội • Hotline: 1900 8888</small>
+                        </div>
+                        <div style="text-align:right;">
+                            <h3 style="margin:0;">MÃ ĐƠN: #${o.MaDH}</h3>
+                            <small>Ngày đặt: ${formatDate(o.NgayDat)}</small>
+                        </div>
+                    </div>
+                    <p><strong>Khách hàng:</strong> ${escapeHtml(o.khach_hang ? o.khach_hang.HoTen : 'Khách')} • <strong>Nơi giao:</strong> ${escapeHtml(o.DiaChiGiaoHang)}</p>
+                    <p><strong>Phương thức TT:</strong> ${escapeHtml(o.PhuongThucThanhToan || 'COD')} (${escapeHtml(o.TrangThaiThanhToan || '')}) • <strong>Ghi chú:</strong> ${escapeHtml(o.GhiChuGiaoHang || 'Không có')}</p>
+                    <table>
+                        <thead>
+                            <tr style="background:#f1f5f9;">
+                                <th style="padding:8px;border:1px solid #ddd;">STT</th>
+                                <th style="padding:8px;border:1px solid #ddd;text-align:left;">Sản Phẩm</th>
+                                <th style="padding:8px;border:1px solid #ddd;">SL</th>
+                                <th style="padding:8px;border:1px solid #ddd;text-align:right;">Đơn Giá</th>
+                                <th style="padding:8px;border:1px solid #ddd;text-align:right;">Thành Tiền</th>
+                            </tr>
+                        </thead>
+                        <tbody>${rows}</tbody>
+                    </table>
+                    <div style="text-align:right;margin-top:16px;line-height:1.8;">
+                        ${Number(o.SoTienGiam) > 0 ? `<div>Voucher (${escapeHtml(o.MaGiamGia || '')}): <strong>-${formatMoney(o.SoTienGiam)}</strong></div>` : ''}
+                        <div>Phí vận chuyển: <strong>${formatMoney(o.PhiVanChuyen)}</strong></div>
+                        <div style="font-size:1.25rem;color:#dc2626;"><strong>TỔNG THU: ${['DaThanhToan', 'CanHoanTien', 'DaHoanTien'].includes(o.TrangThaiThanhToan) ? '0 đ (Đã thanh toán)' : formatMoney(o.TongTien)}</strong></div>
+                    </div>
+                    <script>window.onload = () => window.print();<\/script>
+                </body>
+                </html>
+            `);
+            win.document.close();
+        }
+
         async function updateOrderStatus(id) {
             const status = document.getElementById('modalStatusSelect').value;
+            const payStatus = document.getElementById('modalPayStatusSelect').value;
 
             try {
-                const res = await api.put(`/orders/${id}/status`, { TrangThai: status });
+                const res = await api.put(`/orders/${id}/status`, {
+                    TrangThai: status,
+                    TrangThaiThanhToan: payStatus
+                });
                 if (res.success) {
                     showToast(res.message, 'success');
                     viewOrderDetail(id);
@@ -334,7 +465,6 @@
 
             try {
                 showToast('Đang tạo báo cáo Excel...', 'info');
-                // Lấy tối đa 500 đơn hàng theo bộ lọc
                 const res = await api.get('/admin/orders', {
                     search: search,
                     status: status,
@@ -359,8 +489,9 @@
                         'Tên Đăng Nhập',
                         'Số Điện Thoại',
                         'Ngày Đặt',
-                        'Địa Chỉ Nhận Hàng',
-                        'Ghi Chú',
+                        'Phương Thức TT',
+                        'Mã Giảm Giá',
+                        'Số Tiền Giảm (VNĐ)',
                         'Phí Vận Chuyển (VNĐ)',
                         'Tổng Thanh Toán (VNĐ)',
                         'Trạng Thái'
@@ -375,8 +506,9 @@
                         kh.Username || '',
                         kh.SDienThoai || '',
                         formatDate(o.NgayDat),
-                        o.DiaChiGiaoHang,
-                        o.GhiChuGiaoHang || '',
+                        o.PhuongThucThanhToan || 'COD',
+                        o.MaGiamGia || '',
+                        parseFloat(o.SoTienGiam) || 0,
                         parseFloat(o.PhiVanChuyen) || 0,
                         parseFloat(o.TongTien) || 0,
                         o.TrangThai

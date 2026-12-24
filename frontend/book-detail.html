@@ -4,17 +4,12 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Chi Tiết Sách - Bookstore</title>
-    <!-- Google Fonts: Plus Jakarta Sans -->
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
-    <!-- Bootstrap 5 CSS -->
+    <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&family=Lora:ital,wght@0,500;0,600;0,700;1,400&display=swap" rel="stylesheet">
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
-    <!-- Bootstrap Icons -->
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css">
-    <!-- SweetAlert2 -->
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/sweetalert2@11/dist/sweetalert2.min.css">
-    <!-- Custom Design System CSS -->
     <link rel="stylesheet" href="/assets/css/style.css">
 </head>
 <body>
@@ -34,20 +29,18 @@
     </div>
 
     <!-- 2. Header Navbar -->
-    <nav class="navbar navbar-expand-lg navbar-dark navbar-custom sticky-top">
+    <nav class="navbar navbar-expand-lg navbar-light navbar-custom sticky-top">
         <div class="container">
             <a class="brand-logo" href="/index.html">
                 <div class="brand-icon-wrapper">
                     <i class="bi bi-book-half"></i>
                 </div>
                 <div>
-                    <span>Bookstore</span>
-                    <span class="brand-subtext">Tri Thức Cho Mọi Nhà</span>
+                    <span class="brand-name">Bookstore</span><span class="brand-subtext">Hiệu sách trực tuyến</span>
                 </div>
             </a>
 
-            <button class="navbar-toggler border-0 text-light" type="button" data-bs-toggle="collapse" data-bs-target="#navbarMain">
-                <i class="bi bi-list fs-2"></i>
+            <button class="navbar-toggler border shadow-none" type="button" data-bs-toggle="collapse" data-bs-target="#navbarMain"><span class="navbar-toggler-icon"></span>
             </button>
 
             <div class="collapse navbar-collapse" id="navbarMain">
@@ -58,6 +51,10 @@
                 </ul>
 
                 <div class="d-flex align-items-center gap-3">
+                    <a href="/wishlist.html" class="header-action-btn" title="Tủ sách yêu thích">
+                        <i class="bi bi-heart fs-5"></i>
+                        <span id="wishlistBadge" class="header-cart-badge">0</span>
+                    </a>
                     <a href="/cart.html" class="header-action-btn" title="Giỏ hàng của bạn">
                         <i class="bi bi-bag fs-5"></i>
                         <span id="cartBadge" class="header-cart-badge">0</span>
@@ -70,7 +67,6 @@
 
     <!-- Main Content -->
     <main class="container my-4">
-        <!-- Breadcrumb -->
         <nav aria-label="breadcrumb" class="mb-4">
             <ol class="breadcrumb py-2 px-3 bg-white rounded-3 border shadow-xs small">
                 <li class="breadcrumb-item"><a href="/index.html" class="text-decoration-none text-muted"><i class="bi bi-house-door me-1"></i>Trang chủ</a></li>
@@ -84,27 +80,41 @@
             <p class="text-muted small mt-2">Đang tải thông tin chi tiết sách...</p>
         </div>
 
-        <!-- Comments & Reviews Section -->
+        <!-- Comments & Star Reviews Section -->
         <div class="card shadow-sm border-0 rounded-4 mt-5">
             <div class="card-body p-4 p-md-5">
                 <div class="d-flex justify-content-between align-items-center mb-4 pb-2 border-bottom flex-wrap gap-2">
-                    <h4 class="fw-bold m-0 d-flex align-items-center text-dark">
-                        <i class="bi bi-chat-quote-fill text-primary me-2"></i>Độc Giả Nhận Xét & Đánh Giá
-                    </h4>
+                    <div>
+                        <h4 class="fw-bold m-0 d-flex align-items-center text-dark">
+                            <i class="bi bi-chat-quote-fill text-primary me-2"></i>Độc Giả Nhận Xét & Đánh Giá Sao
+                        </h4>
+                        <small class="text-muted" id="reviewSummarySub">Chia sẻ trải nghiệm đọc thực tế từ bạn đọc</small>
+                    </div>
                     <span class="badge bg-primary-subtle text-primary fw-bold px-3 py-2 rounded-pill">
-                        <i class="bi bi-shield-check me-1"></i>Đánh giá đã kiểm duyệt
+                        <i class="bi bi-shield-check me-1"></i>Đánh giá có kiểm duyệt
                     </span>
                 </div>
 
-                <!-- Add Comment Form -->
+                <!-- Add Comment & Star Rating Form -->
                 <div class="bg-light p-4 rounded-4 mb-4 border">
-                    <h6 class="fw-bold mb-2 text-dark">Để lại cảm nhận của bạn</h6>
+                    <h6 class="fw-bold mb-2 text-dark">Gửi đánh giá của bạn về cuốn sách này</h6>
                     <p class="small text-muted mb-3">
-                        <i class="bi bi-info-circle me-1"></i>Bình luận của bạn sẽ được gửi tới Ban quản trị để kiểm duyệt trước khi hiển thị công khai trên website.
+                        <i class="bi bi-info-circle me-1"></i>Bình luận sẽ được kiểm duyệt trước khi hiển thị công khai. Độc giả đã mua sách sẽ được gắn huy hiệu <strong class="text-success">Đã mua hàng</strong>.
                     </p>
                     <form onsubmit="submitComment(event)">
+                        <div class="mb-3 d-flex align-items-center gap-3 flex-wrap">
+                            <label class="small fw-bold text-secondary mb-0">Mức độ hài lòng:</label>
+                            <div class="star-rating-picker" id="starPicker">
+                                <i class="bi bi-star-fill active" data-value="1" onclick="selectRating(1)"></i>
+                                <i class="bi bi-star-fill active" data-value="2" onclick="selectRating(2)"></i>
+                                <i class="bi bi-star-fill active" data-value="3" onclick="selectRating(3)"></i>
+                                <i class="bi bi-star-fill active" data-value="4" onclick="selectRating(4)"></i>
+                                <i class="bi bi-star-fill active" data-value="5" onclick="selectRating(5)"></i>
+                            </div>
+                            <span id="starRatingLabel" class="badge bg-warning text-dark fw-bold rounded-pill">5/5 - Tuyệt vời</span>
+                        </div>
                         <div class="mb-3">
-                            <textarea id="commentContent" class="form-control rounded-3" rows="3" placeholder="Chia sẻ suy nghĩ, đánh giá của bạn về nội dung, chất lượng in ấn cuốn sách này..." required></textarea>
+                            <textarea id="commentContent" class="form-control rounded-3" rows="3" placeholder="Chia sẻ cảm nhận của bạn về nội dung, bản dịch, chất lượng giấy in cuốn sách này..." required minlength="3"></textarea>
                         </div>
                         <button type="submit" class="btn btn-primary fw-bold rounded-pill px-4">
                             <i class="bi bi-send-fill me-1"></i>Gửi Đánh Giá
@@ -118,6 +128,20 @@
                 </div>
             </div>
         </div>
+
+        <!-- Related Books Section -->
+        <section class="mt-5">
+            <div class="d-flex justify-content-between align-items-center mb-3 pb-2 border-bottom">
+                <div>
+                    <h4 class="fw-bold m-0 text-dark"><i class="bi bi-bookmarks-fill text-warning me-2"></i>Sách Cùng Chủ Đề & Gợi Ý Cho Bạn</h4>
+                    <small class="text-muted">Các tựa sách liên quan được độc giả quan tâm nhiều nhất</small>
+                </div>
+                <a href="/books.html" class="text-decoration-none fw-bold small text-primary">Xem thêm →</a>
+            </div>
+            <div id="relatedBooksGrid" class="row g-4">
+                <div class="col-12 text-center py-4 text-muted small">Đang tải sách gợi ý...</div>
+            </div>
+        </section>
     </main>
 
     <!-- Footer -->
@@ -127,15 +151,31 @@
         </div>
     </footer>
 
-    <!-- Bootstrap Bundle JS -->
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
-    <!-- SweetAlert2 -->
     <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
     <script src="/assets/js/api.js"></script>
     <script src="/assets/js/common.js"></script>
 
     <script>
         let currentBook = null;
+        let selectedRating = 5;
+
+        const ratingLabels = {
+            1: '1/5 - Chưa hài lòng',
+            2: '2/5 - Tạm ổn',
+            3: '3/5 - Khá hay',
+            4: '4/5 - Rất đáng đọc',
+            5: '5/5 - Tuyệt vời'
+        };
+
+        function selectRating(val) {
+            selectedRating = val;
+            document.querySelectorAll('#starPicker i').forEach(icon => {
+                const v = Number(icon.getAttribute('data-value'));
+                icon.classList.toggle('active', v <= val);
+            });
+            document.getElementById('starRatingLabel').textContent = ratingLabels[val] || `${val}/5`;
+        }
 
         function getBookId() {
             const params = new URLSearchParams(window.location.search);
@@ -164,24 +204,77 @@
 
                 renderBookInfo(currentBook);
                 renderComments(currentBook.binh_luans || []);
+                loadRelatedBooks(currentBook.MaSach);
             } catch (err) {
                 document.getElementById('bookDetailContainer').innerHTML = `
-                    <div class="alert alert-danger rounded-4 py-4">Lỗi tải dữ liệu: ${err.message}</div>
+                    <div class="alert alert-danger rounded-4 py-4">Lỗi tải dữ liệu: ${escapeHtml(err.message)}</div>
                 `;
             }
         }
 
+        async function loadRelatedBooks(id) {
+            const grid = document.getElementById('relatedBooksGrid');
+            try {
+                const res = await api.get(`/sach/related/${id}`);
+                if (res.success && Array.isArray(res.data) && res.data.length > 0) {
+                    grid.innerHTML = res.data.map(b => buildBookCardHtml(b, { colClass: 'col-6 col-md-3' })).join('');
+                    refreshWishlistButtons();
+                } else {
+                    grid.innerHTML = '<div class="col-12 text-center text-muted py-3">Chưa có sách liên quan khác.</div>';
+                }
+            } catch (e) {
+                grid.innerHTML = '';
+            }
+        }
+
+        async function quickAddToCart(maSach) {
+            if (!api.getToken()) {
+                askLogin();
+                return;
+            }
+            try {
+                const res = await api.post('/cart/add', { MaSach: maSach, SoLuong: 1 });
+                if (res.success) {
+                    showToast('Đã thêm sách vào giỏ hàng!', 'success');
+                    updateCartCount();
+                }
+            } catch (err) {
+                showToast(err.message || 'Lỗi thêm giỏ hàng', 'error');
+            }
+        }
+
         function renderBookInfo(b) {
-            const hasSale = b.IsSale && b.GiaSale;
-            const currentPrice = hasSale ? b.GiaSale : b.GiaBan;
+            const hasSale = Boolean(b.IsSale && b.GiaSale !== null && Number(b.GiaSale) > 0);
+            const currentPrice = hasSale ? Number(b.GiaSale) : Number(b.GiaBan);
             const originalPrice = hasSale ? `<span class="fs-5 text-muted text-decoration-line-through ms-3">${formatMoney(b.GiaBan)}</span>` : '';
-            const discountBadge = (b.PhanTramGiamGia > 0) ? `<span class="badge bg-danger ms-2 fs-6">-${b.PhanTramGiamGia}%</span>` : '';
-            const author = (b.tac_gia && b.tac_gia.TenTG) ? b.tac_gia.TenTG : 'Tác giả tuyển chọn';
-            const publisher = (b.nha_xuat_ban && b.nha_xuat_ban.TenNXB) ? b.nha_xuat_ban.TenNXB : 'NXB Uy Tín';
-            const category = (b.danh_muc && b.danh_muc.TenDanhMuc) ? b.danh_muc.TenDanhMuc : 'Sách Chọn Lọc';
-            const bookType = (b.loai_sach && b.loai_sach.TenLoaiSach) ? b.loai_sach.TenLoaiSach : 'Tiêu chuẩn bìa mềm';
-            const imgUrl = b.AnhBia || 'https://images.unsplash.com/photo-1543002588-bfa74002ed7e?w=500&q=80';
-            const inStock = b.SoLuongTon > 0;
+            const discountBadge = (Number(b.PhanTramGiamGia) > 0) ? `<span class="badge bg-danger ms-2 fs-6">-${b.PhanTramGiamGia}%</span>` : '';
+
+            const author = escapeHtml((b.tac_gia && b.tac_gia.TenTG) ? b.tac_gia.TenTG : 'Tác giả tuyển chọn');
+            const publisher = escapeHtml((b.nha_xuat_ban && b.nha_xuat_ban.TenNXB) ? b.nha_xuat_ban.TenNXB : 'NXB Uy Tín');
+            const category = escapeHtml((b.danh_muc && b.danh_muc.TenDanhMuc) ? b.danh_muc.TenDanhMuc : 'Sách Chọn Lọc');
+            const bookType = escapeHtml((b.loai_sach && b.loai_sach.TenLoaiSach) ? b.loai_sach.TenLoaiSach : 'Tiêu chuẩn bìa mềm');
+            const safeTitle = escapeHtml(b.TenSach);
+            const imgUrl = escapeHtml(b.AnhBia || 'https://images.unsplash.com/photo-1543002588-bfa74002ed7e?w=500&q=80');
+            const inStock = Number(b.SoLuongTon) > 0;
+
+            const reviewsCount = Number(b.reviews_count) || (b.binh_luans ? b.binh_luans.length : 0);
+            const avgRating = reviewsCount > 0 ? Number(b.avg_rating || 5).toFixed(1) : null;
+            const totalSold = Number(b.total_sold) || 0;
+
+            const ratingMetaHtml = reviewsCount > 0
+                ? `<span class="small d-inline-flex align-items-center gap-1">${renderStarsHtml(avgRating)} <strong class="text-dark">${avgRating}/5</strong> (${reviewsCount} đánh giá)</span>`
+                : `<span class="text-muted small"><i class="bi bi-stars text-warning"></i> Chưa có đánh giá</span>`;
+            const soldMetaHtml = `<span class="text-secondary small">• Đã bán <strong>${totalSold}</strong> cuốn</span>`;
+
+            const shipTag = currentPrice >= 250000
+                ? `<span class="badge bg-success ms-auto"><i class="bi bi-truck me-1"></i>Đủ điều kiện Freeship</span>`
+                : `<span class="badge bg-light text-secondary border ms-auto"><i class="bi bi-truck me-1 text-primary"></i>Freeship đơn từ 250.000đ</span>`;
+
+            const isLiked = window.wishlistSet.has(Number(b.MaSach));
+
+            const descSafe = b.MoTa
+                ? escapeHtml(b.MoTa).replace(/\n/g, '<br>')
+                : 'Đang cập nhật phần tóm tắt nội dung chi tiết cho đầu sách này.';
 
             const html = `
                 <div class="card shadow-sm border-0 rounded-4 overflow-hidden text-start">
@@ -189,11 +282,14 @@
                         <div class="row g-5">
                             <!-- Image Column -->
                             <div class="col-lg-5 text-center">
-                                <div class="p-4 bg-light rounded-4 shadow-sm d-inline-block w-100" style="max-width: 420px; border: 1px solid #e2e8f0;">
-                                    <img src="${imgUrl}" alt="${b.TenSach}" class="img-fluid rounded-3 shadow-lg" style="max-height: 480px; width: 100%; object-fit: contain;" onerror="this.src='https://images.unsplash.com/photo-1543002588-bfa74002ed7e?w=500&q=80'">
+                                <div class="p-4 bg-light rounded-4 shadow-sm d-inline-block w-100 position-relative" style="max-width: 420px; border: 1px solid #e2e8f0;">
+                                    <button type="button" class="btn-wishlist-heart ${isLiked ? 'active' : ''}" data-book-id="${b.MaSach}" onclick="toggleWishlistBook(${b.MaSach}, event)">
+                                        <i class="bi ${isLiked ? 'bi-heart-fill' : 'bi-heart'}"></i>
+                                    </button>
+                                    <img src="${imgUrl}" alt="${safeTitle}" class="img-fluid rounded-3 shadow-lg" style="max-height: 460px; width: 100%; object-fit: contain;" onerror="this.src='https://images.unsplash.com/photo-1543002588-bfa74002ed7e?w=500&q=80'">
                                 </div>
                                 <div class="mt-3 d-flex justify-content-center gap-2 small text-muted">
-                                    <span><i class="bi bi-check2-circle text-success me-1"></i>Ảnh chụp thật</span>
+                                    <span><i class="bi bi-check2-circle text-success me-1"></i>Ảnh bìa chính thức</span>
                                     <span>•</span>
                                     <span><i class="bi bi-shield-check text-primary me-1"></i>Chính hãng 100%</span>
                                 </div>
@@ -202,20 +298,21 @@
                             <!-- Info Column -->
                             <div class="col-lg-7 d-flex flex-column justify-content-between">
                                 <div>
-                                    <div class="d-flex align-items-center gap-2 mb-2">
-                                        <span class="badge bg-primary text-white px-3 py-1 rounded-pill" style="font-size: 0.78rem;">${category}</span>
-                                        <span class="text-warning small">★★★★★ 4.9/5 (128 đánh giá)</span>
+                                    <div class="d-flex align-items-center flex-wrap gap-2 mb-2">
+                                        <a href="/books.html?category_id=${b.MaDanhMuc || ''}" class="badge bg-primary text-white px-3 py-1 rounded-pill text-decoration-none" style="font-size: 0.78rem;">${category}</a>
+                                        ${ratingMetaHtml}
+                                        ${soldMetaHtml}
                                     </div>
 
-                                    <h2 class="fw-bold mb-3 text-dark" style="font-size: 1.85rem; line-height: 1.3;">${b.TenSach}</h2>
+                                    <h2 class="fw-bold mb-3 text-dark" style="font-size: 1.85rem; line-height: 1.3;">${safeTitle}</h2>
 
                                     <!-- Meta specs grid -->
                                     <div class="p-3 bg-light rounded-3 mb-4 small border">
                                         <div class="row g-2 text-secondary">
-                                            <div class="col-6"><i class="bi bi-pen me-2 text-primary"></i>Tác giả: <strong class="text-dark">${author}</strong></div>
-                                            <div class="col-6"><i class="bi bi-building me-2 text-primary"></i>NXB: <strong class="text-dark">${publisher}</strong></div>
-                                            <div class="col-6"><i class="bi bi-calendar3 me-2 text-primary"></i>Năm xuất bản: <strong class="text-dark">${b.NamXuatBan || '2024'}</strong></div>
-                                            <div class="col-6"><i class="bi bi-bookmark me-2 text-primary"></i>Định dạng: <strong class="text-dark">${bookType}</strong></div>
+                                            <div class="col-sm-6"><i class="bi bi-pen me-2 text-primary"></i>Tác giả: <strong class="text-dark">${author}</strong></div>
+                                            <div class="col-sm-6"><i class="bi bi-building me-2 text-primary"></i>NXB: <strong class="text-dark">${publisher}</strong></div>
+                                            <div class="col-sm-6"><i class="bi bi-calendar3 me-2 text-primary"></i>Năm xuất bản: <strong class="text-dark">${b.NamXuatBan || '2024'}${b.LanTaiBan ? ` (Tái bản lần ${b.LanTaiBan})` : ''}</strong></div>
+                                            <div class="col-sm-6"><i class="bi bi-bookmark me-2 text-primary"></i>Định dạng: <strong class="text-dark">${bookType}</strong></div>
                                         </div>
                                     </div>
 
@@ -224,14 +321,14 @@
                                         <span class="fs-2 fw-bold text-danger">${formatMoney(currentPrice)}</span>
                                         ${originalPrice}
                                         ${discountBadge}
-                                        <span class="badge bg-success ms-auto"><i class="bi bi-truck me-1"></i>Freeship toàn quốc</span>
+                                        ${shipTag}
                                     </div>
 
                                     <!-- Stock info -->
                                     <div class="mb-4 d-flex align-items-center gap-2">
                                         <span class="fw-semibold text-muted small">Tình trạng kho:</span>
-                                        ${inStock 
-                                            ? `<span class="badge bg-success-subtle text-success px-3 py-2 rounded-pill fw-bold"><i class="bi bi-check-circle-fill me-1"></i>Còn hàng (${b.SoLuongTon} cuốn có sẵn)</span>` 
+                                        ${inStock
+                                            ? `<span class="badge bg-success-subtle text-success px-3 py-2 rounded-pill fw-bold"><i class="bi bi-check-circle-fill me-1"></i>Còn hàng (${b.SoLuongTon} cuốn có sẵn)</span>`
                                             : `<span class="badge bg-danger-subtle text-danger px-3 py-2 rounded-pill fw-bold"><i class="bi bi-x-circle-fill me-1"></i>Tạm hết hàng</span>`}
                                     </div>
 
@@ -255,7 +352,9 @@
                                             </button>
                                         </div>
                                     ` : `
-                                        <div class="alert alert-warning rounded-3 mb-0">Rất tiếc! Đầu sách này hiện đã tạm hết hàng trong kho. Bạn có thể lưu lại để nhận thông báo khi có hàng lại.</div>
+                                        <div class="alert alert-warning rounded-3 mb-0">
+                                            <i class="bi bi-bell me-1"></i>Đầu sách này hiện đã tạm hết hàng trong kho. Bạn có thể bấm nút <strong>Trái tim</strong> trên ảnh bìa để lưu vào Tủ sách yêu thích và theo dõi khi có đợt nhập kho mới.
+                                        </div>
                                     `}
                                 </div>
 
@@ -263,7 +362,7 @@
                                 <div class="mt-4 pt-3 border-top d-flex flex-wrap gap-4 text-secondary small">
                                     <span><i class="bi bi-shield-check text-success me-1"></i>Cam kết sách thật</span>
                                     <span><i class="bi bi-arrow-repeat text-primary me-1"></i>Đổi trả 7 ngày</span>
-                                    <span><i class="bi bi-box-seam text-warning me-1"></i>Bọc màng co cẩn thận</span>
+                                    <span><i class="bi bi-ticket-perforated text-danger me-1"></i>Hỗ trợ áp mã Voucher</span>
                                 </div>
                             </div>
                         </div>
@@ -274,7 +373,7 @@
                                 <i class="bi bi-file-earmark-text-fill text-primary me-2"></i>Mô Tả & Giới Thiệu Nội Dung Sách
                             </h5>
                             <div class="p-4 bg-light rounded-4 text-secondary lh-lg" style="font-size: 0.95rem;">
-                                ${b.MoTa ? b.MoTa.replace(/\n/g, '<br>') : 'Đang cập nhật phần tóm tắt nội dung chi tiết cho đầu sách này.'}
+                                ${descSafe}
                             </div>
                         </div>
                     </div>
@@ -282,6 +381,7 @@
             `;
 
             document.getElementById('bookDetailContainer').innerHTML = html;
+            refreshWishlistButtons();
         }
 
         function changeQty(delta) {
@@ -300,7 +400,7 @@
                 return;
             }
 
-            const qty = parseInt(document.getElementById('buyQuantity').value) || 1;
+            const qty = Math.max(1, Math.min(currentBook.SoLuongTon, parseInt(document.getElementById('buyQuantity').value) || 1));
             try {
                 const res = await api.post('/cart/add', {
                     MaSach: currentBook.MaSach,
@@ -315,29 +415,26 @@
             }
         }
 
-        async function handleBuyNow() {
+        function handleBuyNow() {
             if (!api.getToken()) {
                 askLogin();
                 return;
             }
 
-            const qty = parseInt(document.getElementById('buyQuantity').value) || 1;
-            try {
-                await api.post('/cart/add', {
-                    MaSach: currentBook.MaSach,
-                    SoLuong: qty
-                });
-                window.location.href = '/checkout.html';
-            } catch (err) {
-                showToast(err.message || 'Lỗi xử lý đơn hàng', 'error');
-            }
+            const qty = Math.max(1, Math.min(currentBook.SoLuongTon, parseInt(document.getElementById('buyQuantity').value) || 1));
+            // Chế độ Mua Ngay độc lập: không làm lẫn với các sản phẩm cũ đang nằm trong giỏ hàng
+            sessionStorage.setItem('bookstore_buy_now', JSON.stringify({
+                MaSach: currentBook.MaSach,
+                SoLuong: qty
+            }));
+            window.location.href = '/checkout.html?mode=buy_now';
         }
 
         function askLogin() {
             Swal.fire({
                 icon: 'info',
                 title: 'Yêu cầu đăng nhập',
-                text: 'Vui lòng đăng nhập tài khoản để đặt mua sách trực tuyến.',
+                text: 'Vui lòng đăng nhập tài khoản để thực hiện chức năng này.',
                 confirmButtonText: 'Đăng nhập ngay',
                 showCancelButton: true,
                 cancelButtonText: 'Để sau',
@@ -349,7 +446,10 @@
 
         function renderComments(comments) {
             const container = document.getElementById('commentsList');
+            const summarySub = document.getElementById('reviewSummarySub');
+
             if (!comments || comments.length === 0) {
+                if (summarySub) summarySub.textContent = 'Chưa có đánh giá công khai cho cuốn sách này';
                 container.innerHTML = `
                     <div class="text-center py-5 text-muted">
                         <i class="bi bi-chat-heart fs-1 d-block mb-2 text-secondary"></i>
@@ -359,15 +459,33 @@
                 return;
             }
 
-            container.innerHTML = comments.map(c => `
-                <div class="border-bottom py-3">
-                    <div class="d-flex justify-content-between align-items-center mb-1">
-                        <span class="fw-bold text-dark"><i class="bi bi-person-circle me-2 text-primary"></i>${c.khach_hang ? c.khach_hang.HoTen : 'Khách độc giả'}</span>
-                        <small class="text-muted">${formatDate(c.NgayBinhLuan)}</small>
+            const avg = (comments.reduce((acc, c) => acc + (Number(c.SoSao) || 5), 0) / comments.length).toFixed(1);
+            if (summarySub) {
+                summarySub.innerHTML = `Điểm trung bình: <strong class="text-warning">${avg}/5 ★</strong> từ <strong>${comments.length}</strong> nhận xét đã duyệt`;
+            }
+
+            container.innerHTML = comments.map(c => {
+                const reviewerName = escapeHtml(c.khach_hang ? c.khach_hang.HoTen : 'Độc giả');
+                const safeContent = escapeHtml(c.NoiDung).replace(/\n/g, '<br>');
+                const stars = renderStarsHtml(c.SoSao || 5);
+                const verifiedBadge = c.da_mua_hang
+                    ? `<span class="badge bg-success-subtle text-success rounded-pill ms-2" style="font-size: 0.72rem;"><i class="bi bi-patch-check-fill me-1"></i>Đã mua hàng</span>`
+                    : '';
+
+                return `
+                    <div class="border-bottom py-3">
+                        <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-1">
+                            <div class="d-flex align-items-center flex-wrap gap-1">
+                                <span class="fw-bold text-dark"><i class="bi bi-person-circle me-2 text-primary"></i>${reviewerName}</span>
+                                ${verifiedBadge}
+                                <span class="ms-2 small">${stars}</span>
+                            </div>
+                            <small class="text-muted">${formatDate(c.NgayBinhLuan)}</small>
+                        </div>
+                        <p class="text-secondary mb-0 ps-4 mt-1">${safeContent}</p>
                     </div>
-                    <p class="text-secondary mb-0 ps-4">${c.NoiDung}</p>
-                </div>
-            `).join('');
+                `;
+            }).join('');
         }
 
         async function submitComment(e) {
@@ -383,6 +501,7 @@
             try {
                 const res = await api.post('/binhluan', {
                     MaSach: currentBook.MaSach,
+                    SoSao: selectedRating,
                     NoiDung: content
                 });
 
@@ -390,10 +509,11 @@
                     Swal.fire({
                         icon: 'success',
                         title: 'Đã Gửi Đánh Giá!',
-                        text: 'Cảm ơn bạn. Nhận xét của bạn đã được chuyển tới Quản trị viên để kiểm duyệt trước khi hiển thị.',
+                        text: res.message,
                         confirmButtonColor: '#2563eb'
                     });
                     document.getElementById('commentContent').value = '';
+                    selectRating(5);
                 }
             } catch (err) {
                 showToast(err.message, 'error');

@@ -1,39 +1,58 @@
 @echo off
-chcp 65001 > nul
+setlocal
 echo ========================================================
-echo    KHỞI ĐỘNG HỆ THỐNG WEBSITE BÁN SÁCH BOOKSTORE
+echo    KHOI DONG HE THONG WEBSITE BAN SACH BOOKSTORE
 echo ========================================================
 echo.
 
-set "PHP_DIR=C:\Users\Owner\AppData\Local\Microsoft\WinGet\Packages\PHP.PHP.8.2_Microsoft.Winget.Source_8wekyb3d8bbwe"
-set "MYSQL_DIR=C:\Program Files\MySQL\MySQL Server 8.4\bin"
-set "PATH=%PHP_DIR%;%MYSQL_DIR%;%PATH%"
+set "MYSQL_DIR=C:\xampp\mysql\bin"
+set "MYSQL_INI=C:\xampp\mysql\bin\my.ini"
+set "WINGET_PHP=C:\Users\Owner\AppData\Local\Microsoft\WinGet\Packages\PHP.PHP.8.2_Microsoft.Winget.Source_8wekyb3d8bbwe"
+set "XAMPP_PHP=C:\xampp\php"
 
-echo 1. Kiểm tra & Khởi động MySQL Server...
-start "MySQL Server" /min "%MYSQL_DIR%\mysqld.exe" --datadir="C:\ProgramData\MySQL\data" --console
+if exist "%WINGET_PHP%\php.exe" (
+    set "PATH=%WINGET_PHP%;%MYSQL_DIR%;%PATH%"
+) else (
+    set "PATH=%XAMPP_PHP%;%MYSQL_DIR%;%PATH%"
+)
 
-timeout /t 2 > nul
+echo 1. Kiem tra va khoi dong MySQL Server (XAMPP)...
+netstat -ano | findstr ":3306 " | findstr "LISTENING" >nul
+if %errorlevel%==0 (
+    echo    [OK] MySQL XAMPP dang chay tren cong 3306.
+) else (
+    start "XAMPP MySQL Server" /min "%MYSQL_DIR%\mysqld.exe" --defaults-file="%MYSQL_INI%" --console
+    timeout /t 3 /nobreak >nul
+)
 
-echo 2. Khởi động Laravel Backend API (Port 8000)...
-start "Laravel Backend API" /min cmd /k "cd /d A:\bookPHP\backend && php artisan serve --port=8000"
+echo 2. Khoi dong Laravel Backend API (Port 8000)...
+netstat -ano | findstr ":8000 " | findstr "LISTENING" >nul
+if %errorlevel%==0 (
+    echo    [OK] Backend API dang chay tren cong 8000.
+) else (
+    start "Laravel Backend API" /min cmd /k "cd /d A:\bookPHP\backend && php artisan serve --port=8000"
+    timeout /t 2 /nobreak >nul
+)
 
-timeout /t 2 > nul
-
-echo 3. Khởi động Frontend Web Server (Port 3000)...
-start "Frontend Web Client" /min cmd /k "cd /d A:\bookPHP\frontend && php -S 127.0.0.1:3000"
-
-timeout /t 1 > nul
+echo 3. Khoi dong Frontend Web Server (Port 3000)...
+netstat -ano | findstr ":3000 " | findstr "LISTENING" >nul
+if %errorlevel%==0 (
+    echo    [OK] Frontend Web dang chay tren cong 3000.
+) else (
+    start "Frontend Web Client" /min cmd /k "cd /d A:\bookPHP\frontend && php -S 127.0.0.1:3000"
+    timeout /t 1 /nobreak >nul
+)
 
 echo.
 echo ========================================================
-echo [HOÀN TẤT] Hệ thống đã sẵn sàng hoạt động:
-echo - Website Khách Hàng: http://127.0.0.1:3000
-echo - Trang Quản Trị Admin: http://127.0.0.1:3000/admin/index.html
+echo [HOAN TAT] He thong da san sang hoat dong:
+echo - Website Khach Hang: http://127.0.0.1:3000
+echo - Trang Quan Tri Admin: http://127.0.0.1:3000/admin/index.html
 echo - Backend RESTful API: http://127.0.0.1:8000/api
 echo.
-echo Tài khoản đăng nhập mẫu:
-echo + Quản trị viên (Admin): admin / 123456
-echo + Khách hàng (Customer): khachhang1 / 123456
+echo Tai khoan dang nhap mau:
+echo + Quan tri vien (Admin): admin / 123456
+echo + Khach hang (Customer): khachhang1 / 123456
 echo ========================================================
 echo.
 start http://127.0.0.1:3000

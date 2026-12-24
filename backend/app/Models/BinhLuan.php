@@ -10,17 +10,20 @@ class BinhLuan extends Model
     use HasFactory;
 
     protected $table = 'binhluan';
+
     protected $primaryKey = 'MaBL';
 
     protected $fillable = [
         'MaKH',
         'MaSach',
+        'SoSao',
         'NoiDung',
         'NgayBinhLuan',
         'TrangThai', // 'pending', 'approved', 'rejected'
     ];
 
     protected $casts = [
+        'SoSao' => 'integer',
         'NgayBinhLuan' => 'datetime',
     ];
 

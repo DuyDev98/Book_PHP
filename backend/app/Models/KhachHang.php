@@ -10,6 +10,7 @@ class KhachHang extends Model
     use HasFactory;
 
     protected $table = 'khachhang';
+
     protected $primaryKey = 'MaKH';
 
     protected $fillable = [
@@ -19,6 +20,15 @@ class KhachHang extends Model
         'SDienThoai',
         'Email',
     ];
+
+    protected static function booted(): void
+    {
+        static::deleting(function (self $khachHang) {
+            if ($khachHang->donHangs()->exists()) {
+                throw new \RuntimeException('Không thể xóa khách hàng đã phát sinh đơn hàng để bảo toàn lịch sử doanh thu.');
+            }
+        });
+    }
 
     public function user()
     {
@@ -38,5 +48,10 @@ class KhachHang extends Model
     public function binhLuans()
     {
         return $this->hasMany(BinhLuan::class, 'MaKH', 'MaKH');
+    }
+
+    public function yeuThichs()
+    {
+        return $this->hasMany(YeuThich::class, 'MaKH', 'MaKH');
     }
 }

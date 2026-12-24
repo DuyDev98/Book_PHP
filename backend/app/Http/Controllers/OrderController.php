@@ -22,7 +22,7 @@ class OrderController extends Controller
         $user = Auth::user();
         $khachHang = $user->khachHang;
 
-        if (!$khachHang) {
+        if (! $khachHang) {
             $khachHang = KhachHang::create([
                 'Username' => $user->Username,
                 'HoTen' => $user->Username,
@@ -30,7 +30,7 @@ class OrderController extends Controller
         }
 
         $gioHang = GioHang::where('MaKH', $khachHang->MaKH)->first();
-        if (!$gioHang) {
+        if (! $gioHang) {
             return redirect()->route('cart.index')->with('error', 'Giỏ hàng của bạn đang trống!');
         }
 
@@ -52,7 +52,7 @@ class OrderController extends Controller
             }
         }
 
-        $shippingFee = ($subtotal >= 300000) ? 0 : 30000;
+        $shippingFee = DonHang::tinhPhiVanChuyen($subtotal);
         $total = $subtotal + $shippingFee;
 
         return view('client.checkout.index', compact('khachHang', 'items', 'subtotal', 'shippingFee', 'total'));
@@ -78,7 +78,7 @@ class OrderController extends Controller
         $user = Auth::user();
         $khachHang = $user->khachHang;
 
-        if (!$khachHang) {
+        if (! $khachHang) {
             $khachHang = KhachHang::create([
                 'Username' => $user->Username,
                 'HoTen' => $request->ho_ten,
@@ -88,7 +88,7 @@ class OrderController extends Controller
         }
 
         $gioHang = GioHang::where('MaKH', $khachHang->MaKH)->first();
-        if (!$gioHang) {
+        if (! $gioHang) {
             return redirect()->route('cart.index')->with('error', 'Giỏ hàng của bạn đang trống!');
         }
 
@@ -106,8 +106,8 @@ class OrderController extends Controller
                     // Lock dòng dữ liệu để tránh Race Condition bán âm kho
                     $sach = Sach::where('MaSach', $item->MaSach)->lockForUpdate()->first();
 
-                    if (!$sach) {
-                        throw new \Exception("Có sản phẩm trong giỏ không còn tồn tại trên hệ thống.");
+                    if (! $sach) {
+                        throw new \Exception('Có sản phẩm trong giỏ không còn tồn tại trên hệ thống.');
                     }
 
                     if ($sach->SoLuongTon < $item->SoLuong) {
@@ -124,10 +124,10 @@ class OrderController extends Controller
                     ];
                 }
 
-                $shippingFee = ($subtotal >= 300000) ? 0 : 30000;
+                $shippingFee = DonHang::tinhPhiVanChuyen($subtotal);
                 $total = $subtotal + $shippingFee;
 
-                $diaChiChiTiet = $request->dia_chi . " (Người nhận: {$request->ho_ten} - SĐT: {$request->so_dien_thoai})";
+                $diaChiChiTiet = $request->dia_chi." (Người nhận: {$request->ho_ten} - SĐT: {$request->so_dien_thoai})";
 
                 // 1. Tạo Đơn hàng
                 $donHang = DonHang::create([
@@ -198,8 +198,8 @@ class OrderController extends Controller
         $donHang = DonHang::with(['chiTiets.sach.tacGia', 'khachHang'])->findOrFail($id);
 
         // Bảo mật phân quyền: Khách chỉ được xem đơn hàng của chính mình (Admin thì xem được tất cả)
-        if (!$user->isAdmin()) {
-            if (!$user->khachHang || $donHang->MaKH !== $user->khachHang->MaKH) {
+        if (! $user->isAdmin()) {
+            if (! $user->khachHang || $donHang->MaKH !== $user->khachHang->MaKH) {
                 abort(403, 'Bạn không có quyền xem thông tin đơn hàng này.');
             }
         }
@@ -215,14 +215,19 @@ class OrderController extends Controller
         $user = Auth::user();
         $donHang = DonHang::findOrFail($id);
 
-        if (!$user->isAdmin()) {
-            if (!$user->khachHang || $donHang->MaKH !== $user->khachHang->MaKH) {
+        if (! $user->isAdmin()) {
+            if (! $user->khachHang || $donHang->MaKH !== $user->khachHang->MaKH) {
                 abort(403, 'Bạn không có quyền thao tác trên đơn hàng này.');
             }
         }
 
-        if (!$user->isAdmin() && !in_array($donHang->TrangThai, ['ChoDuyet', 'Chờ xác nhận', 'Chờ duyệt', 'Đang xử lý', 'DangXuLy'])) {
-            return back()->with('error', 'Đơn hàng đang giao hoặc đã hoàn thành, không thể hủy.');
+        if (! $user->isAdmin()) {
+            if (! in_array($donHang->trangThaiChuan(), [DonHang::CHO_DUYET, DonHang::DANG_XU_LY], true)) {
+                return back()->with('error', 'Đơn hàng đang giao hoặc đã hoàn thành, không thể hủy.');
+            }
+            if ($donHang->laDaThanhToan()) {
+                return back()->with('error', 'Đơn hàng đã thanh toán, vui lòng liên hệ cửa hàng để được hủy đơn và hoàn tiền.');
+            }
         }
 
         $result = $donHang->huyDonHang($user->isAdmin());

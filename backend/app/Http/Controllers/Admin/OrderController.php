@@ -3,11 +3,8 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
-use App\Models\ChiTietDonHang;
 use App\Models\DonHang;
-use App\Models\Sach;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\DB;
 
 class OrderController extends Controller
 {
@@ -26,10 +23,10 @@ class OrderController extends Controller
             $keyword = trim($request->keyword);
             $query->where(function ($q) use ($keyword) {
                 $q->where('MaDH', 'like', "%{$keyword}%")
-                  ->orWhereHas('khachHang', function ($qKh) use ($keyword) {
-                      $qKh->where('HoTen', 'like', "%{$keyword}%")
-                          ->orWhere('SDienThoai', 'like', "%{$keyword}%");
-                  });
+                    ->orWhereHas('khachHang', function ($qKh) use ($keyword) {
+                        $qKh->where('HoTen', 'like', "%{$keyword}%")
+                            ->orWhere('SDienThoai', 'like', "%{$keyword}%");
+                    });
             });
         }
 
@@ -49,82 +46,47 @@ class OrderController extends Controller
     }
 
     /**
-     * Cập nhật trạng thái đơn hàng (Duyệt, Giao, Hoàn thành, Hủy kèm hoàn kho)
+     * Cập nhật trạng thái đơn hàng (đồng bộ 100% nghiệp vụ với API: khóa dòng, hoàn kho, hoàn voucher, theo dõi hoàn tiền)
      */
     public function updateStatus(Request $request, $id)
     {
-        $request->validate([
-            'trang_thai' => 'required|in:ChoDuyet,DangXuLy,DangGiao,Đã giao,DaGiao,Đã hủy,DaHuy',
-        ]);
+        $rawStatus = $request->input('trang_thai', $request->input('TrangThai'));
+        $paymentStatus = $request->input('trang_thai_thanh_toan', $request->input('TrangThaiThanhToan'));
 
-        $donHang = DonHang::with('chiTiets')->findOrFail($id);
-        $trangThaiCu = $donHang->TrangThai;
-        $trangThaiMoi = $request->trang_thai;
+        if (DonHang::chuanHoaTrangThai($rawStatus) === null) {
+            return back()->with('error', 'Trạng thái đơn hàng không hợp lệ.');
+        }
 
-        if ($trangThaiCu === $trangThaiMoi) {
+        $donHang = DonHang::findOrFail($id);
+        $oldStatus = $donHang->TrangThai;
+        $oldPayment = $donHang->TrangThaiThanhToan;
+
+        try {
+            $donHang->capNhatTrangThai($rawStatus, $paymentStatus);
+        } catch (\RuntimeException|\InvalidArgumentException $e) {
+            return back()->with('error', $e->getMessage());
+        }
+
+        if ($oldStatus === $donHang->TrangThai && $oldPayment === $donHang->TrangThaiThanhToan) {
             return back()->with('info', 'Trạng thái đơn hàng không thay đổi.');
         }
 
-        DB::transaction(function () use ($donHang, $trangThaiCu, $trangThaiMoi) {
-            // Nếu chuyển sang Đã hủy: Tự động hoàn kho cho toàn bộ sản phẩm
-            if (in_array($trangThaiMoi, ['Đã hủy', 'DaHuy']) && !in_array($trangThaiCu, ['Đã hủy', 'DaHuy'])) {
-                foreach ($donHang->chiTiets as $ct) {
-                    Sach::where('MaSach', $ct->MaSach)->increment('SoLuongTon', $ct->SoLuong);
-                }
-            }
-
-            // Nếu đơn hàng từ Đã hủy chuyển sang trạng thái khác (Khôi phục đơn): Cần trừ lại tồn kho
-            if (in_array($trangThaiCu, ['Đã hủy', 'DaHuy']) && !in_array($trangThaiMoi, ['Đã hủy', 'DaHuy'])) {
-                foreach ($donHang->chiTiets as $ct) {
-                    Sach::where('MaSach', $ct->MaSach)->decrement('SoLuongTon', $ct->SoLuong);
-                }
-            }
-
-            $donHang->TrangThai = $trangThaiMoi;
-            $donHang->save();
-        });
-
-        return back()->with('success', "Cập nhật trạng thái đơn #DH-{$donHang->MaDH} thành '{$trangThaiMoi}' thành công!");
+        return back()->with('success', "Cập nhật trạng thái đơn #DH-{$donHang->MaDH} thành '{$donHang->TrangThai}' thành công!");
     }
 
     /**
-     * Admin xóa món lẻ trong đơn: hoàn tồn kho món đó và tính lại tổng tiền
+     * Admin xóa món lẻ trong đơn: hoàn tồn kho món đó và tính lại tổng tiền (kèm voucher & phí ship chuẩn)
      */
     public function removeItem($orderId, $itemId)
     {
-        $donHang = DonHang::with('chiTiets')->findOrFail($orderId);
+        $donHang = DonHang::findOrFail($orderId);
 
-        if (in_array($donHang->TrangThai, ['Đã giao', 'DaGiao', 'Đã hủy', 'DaHuy'])) {
-            return back()->with('error', 'Không thể chỉnh sửa sản phẩm của đơn hàng đã hoàn tất hoặc đã hủy.');
+        try {
+            $donHang->xoaMon((int) $itemId);
+        } catch (\RuntimeException $e) {
+            return back()->with('error', $e->getMessage());
         }
 
-        $chiTiet = ChiTietDonHang::where('MaDH', $orderId)->where('MaSach', $itemId)->first();
-        if (!$chiTiet) {
-            return back()->with('error', 'Không tìm thấy sản phẩm trong đơn hàng.');
-        }
-
-        DB::transaction(function () use ($donHang, $chiTiet, $orderId, $itemId) {
-            // 1. Hoàn lại tồn kho cho sản phẩm bị xóa
-            Sach::where('MaSach', $itemId)->increment('SoLuongTon', $chiTiet->SoLuong);
-
-            // 2. Xóa chi tiết
-            ChiTietDonHang::where('MaDH', $orderId)->where('MaSach', $itemId)->delete();
-
-            // 3. Tính lại tổng tiền đơn hàng
-            $conLai = ChiTietDonHang::where('MaDH', $orderId)->get();
-            if ($conLai->isEmpty()) {
-                $donHang->TongTien = 0;
-                $donHang->TrangThai = 'Đã hủy';
-            } else {
-                $subtotal = 0;
-                foreach ($conLai as $item) {
-                    $subtotal += $item->SoLuong * $item->DonGia;
-                }
-                $donHang->TongTien = $subtotal + $donHang->PhiVanChuyen;
-            }
-            $donHang->save();
-        });
-
-        return back()->with('success', 'Đã xóa món hàng khỏi đơn và tự động hoàn trả số lượng về kho.');
+        return back()->with('success', 'Đã xóa món hàng khỏi đơn, hoàn trả kho và tính lại tổng tiền.');
     }
 }
