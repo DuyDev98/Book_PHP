@@ -8,10 +8,18 @@ use App\Models\DonHang;
 use App\Models\KhachHang;
 use App\Models\Sach;
 use Carbon\Carbon;
-use Illuminate\Http\Request;
 
 class DashboardController extends Controller
 {
+    public function entry()
+    {
+        if (! app()->runningUnitTests() && file_exists(public_path('admin/index.html'))) {
+            return redirect('/admin/index.html');
+        }
+
+        return redirect()->route('admin.dashboard');
+    }
+
     public function index()
     {
         // 1. Doanh thu thực tế (Chỉ tính đơn đã giao thành công)

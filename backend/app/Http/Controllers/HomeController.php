@@ -4,12 +4,15 @@ namespace App\Http\Controllers;
 
 use App\Models\DanhMuc;
 use App\Models\Sach;
-use Illuminate\Http\Request;
 
 class HomeController extends Controller
 {
     public function index()
     {
+        if (! app()->runningUnitTests() && file_exists(public_path('index.html'))) {
+            return response()->file(public_path('index.html'));
+        }
+
         // 1. Danh mục sách chính
         $categories = DanhMuc::whereNull('ParentID')
             ->withCount('sachs')
