@@ -423,60 +423,60 @@ class RealisticFakeDataSeeder extends Seeder
         if (! $alreadySeededRichOrders && $buyerPool->count() >= 5 && $sellableBooks->count() >= 20) {
             $orderSpecs = [
                 // Các tuần trước trong tháng (để doanh thu tháng & hạng VIP của khách hàng đầy đặn)
-                [24, 'Đã giao', 'VIETQR', 'DaThanhToan', [[25, 1], [27, 1], [28, 1]], 'MEGA100K', 'Giao tại quầy lễ tân tầng 12 Keangnam Landmark 72 giờ hành chính'],
+                [24, 'Đã giao', 'COD', 'DaThanhToan', [[25, 1], [27, 1], [28, 1]], 'MEGA100K', 'Giao tại quầy lễ tân tầng 12 Keangnam Landmark 72 giờ hành chính'],
                 [21, 'Đã giao', 'COD', 'DaThanhToan', [[19, 2], [20, 1]], 'BOOK2026', 'Gọi điện trước 15 phút giúp mình'],
-                [19, 'Đã giao', 'VIETQR', 'DaThanhToan', [[26, 1], [29, 1]], 'VIP50K', 'Bọc chống sốc kỹ vì sách bìa cứng nặng'],
+                [19, 'Đã giao', 'COD', 'DaThanhToan', [[26, 1], [29, 1]], 'VIP50K', 'Bọc chống sốc kỹ vì sách bìa cứng nặng'],
                 [17, 'Đã giao', 'COD', 'DaThanhToan', [[7, 1], [8, 1], [34, 1]], 'WELCOME10', null],
-                [15, 'Đã giao', 'VIETQR', 'DaThanhToan', [[23, 1], [24, 1]], 'FLASH15', 'Giao buổi chiều sau 14h'],
+                [15, 'Đã giao', 'COD', 'DaThanhToan', [[23, 1], [24, 1]], 'FLASH15', 'Giao buổi chiều sau 14h'],
                 [13, 'Đã giao', 'COD', 'DaThanhToan', [[12, 1], [15, 1], [21, 1]], 'BOOK2026', 'Để ở phòng bảo vệ chung cư nếu mình đang họp'],
-                [11, 'Đã hủy', 'VIETQR', 'DaHoanTien', [[27, 1], [30, 1]], null, 'Khách đặt trùng 2 đơn, cửa hàng đã hoàn khoản chuyển khoản VietQR'],
-                [10, 'Đã giao', 'VIETQR', 'DaThanhToan', [[37, 1], [41, 1]], 'VIP50K', 'Mua làm quà sinh nhật cho cháu, nhờ shop chọn cuốn không trầy góc'],
+                [11, 'Đã hủy', 'COD', 'DaHoanTien', [[27, 1], [30, 1]], null, 'Khách đặt trùng 2 đơn, cửa hàng đã hoàn tiền'],
+                [10, 'Đã giao', 'COD', 'DaThanhToan', [[37, 1], [41, 1]], 'VIP50K', 'Mua làm quà sinh nhật cho cháu, nhờ shop chọn cuốn không trầy góc'],
                 [9, 'Đã giao', 'COD', 'DaThanhToan', [[3, 1], [6, 1]], 'BOOK2026', null],
-                [8, 'Đã giao', 'VIETQR', 'DaThanhToan', [[10, 1], [22, 1], [33, 1]], 'FLASH15', 'Giao trong giờ làm việc từ thứ 2 đến thứ 6'],
+                [8, 'Đã giao', 'COD', 'DaThanhToan', [[10, 1], [22, 1], [33, 1]], 'FLASH15', 'Giao trong giờ làm việc từ thứ 2 đến thứ 6'],
 
                 // 7 ngày gần nhất (làm biểu đồ Doanh thu 7 ngày trên Dashboard lên sóng tự nhiên mỗi ngày)
                 // Ngày -6
-                [6, 'Đã giao', 'VIETQR', 'DaThanhToan', [[25, 1], [30, 1]], 'VIP50K', 'Đã thanh toán VietQR, giao giờ hành chính'],
+                [6, 'Đã giao', 'COD', 'DaThanhToan', [[25, 1], [30, 1]], 'VIP50K', 'Đã thanh toán khi nhận hàng, giao giờ hành chính'],
                 [6, 'Đã giao', 'COD', 'DaThanhToan', [[19, 1], [21, 1]], 'WELCOME10', null],
                 [6, 'Đã giao', 'COD', 'DaThanhToan', [[38, 2], [39, 2], [40, 2]], 'SVIT20', 'Truyện tranh nhớ lót bìa carton cứng giúp em'],
 
                 // Ngày -5
-                [5, 'Đã giao', 'VIETQR', 'DaThanhToan', [[27, 1], [28, 1]], 'FLASH15', 'Sách chuyên ngành IT cho team kỹ thuật'],
+                [5, 'Đã giao', 'COD', 'DaThanhToan', [[27, 1], [28, 1]], 'FLASH15', 'Sách chuyên ngành IT cho team kỹ thuật'],
                 [5, 'Đã giao', 'COD', 'DaThanhToan', [[15, 1], [16, 1]], 'BOOK2026', 'Giao ngoài giờ hành chính sau 18h'],
                 [5, 'Đã hủy', 'COD', 'ChuaThanhToan', [[11, 1]], null, 'Đặt nhầm địa chỉ cũ, mình hủy để tạo đơn mới'],
 
                 // Ngày -4
-                [4, 'Đã giao', 'VIETQR', 'DaThanhToan', [[26, 1], [3, 1], [9, 1]], 'MEGA100K', 'Đơn mua cho tủ sách công ty, xuất phiếu giao hàng kèm hộp'],
+                [4, 'Đã giao', 'COD', 'DaThanhToan', [[26, 1], [3, 1], [9, 1]], 'MEGA100K', 'Đơn mua cho tủ sách công ty, xuất phiếu giao hàng kèm hộp'],
                 [4, 'Đã giao', 'COD', 'DaThanhToan', [[20, 1], [22, 1]], 'WELCOME10', null],
-                [4, 'Đã giao', 'VIETQR', 'DaThanhToan', [[42, 1], [43, 1]], 'BOOK2026', 'Sách ôn IELTS cần gấp trong tuần này'],
+                [4, 'Đã giao', 'COD', 'DaThanhToan', [[42, 1], [43, 1]], 'BOOK2026', 'Sách ôn IELTS cần gấp trong tuần này'],
 
                 // Ngày -3
                 [3, 'Đã giao', 'COD', 'DaThanhToan', [[12, 2], [5, 1]], 'BOOK2026', 'Nhà trong ngõ 165 Cầu Giấy, tới đầu ngõ gọi mình ra nhận'],
-                [3, 'Đã giao', 'VIETQR', 'DaThanhToan', [[35, 1], [32, 1]], 'WELCOME10', null],
-                [3, 'Đã hủy', 'VIETQR', 'CanHoanTien', [[24, 1], [31, 1]], null, 'Khách báo đi công tác đột xuất không nhận kịp — chờ kế toán hoàn tiền CK'],
+                [3, 'Đã giao', 'COD', 'DaThanhToan', [[35, 1], [32, 1]], 'WELCOME10', null],
+                [3, 'Đã hủy', 'COD', 'CanHoanTien', [[24, 1], [31, 1]], null, 'Khách trả hàng — chờ kế toán hoàn tiền'],
 
                 // Ngày -2
-                [2, 'Đã giao', 'VIETQR', 'DaThanhToan', [[25, 1], [26, 1], [30, 1]], 'MEGA100K', 'Giao tại sảnh tòa nhà văn phòng Quận 3'],
+                [2, 'Đã giao', 'COD', 'DaThanhToan', [[25, 1], [26, 1], [30, 1]], 'MEGA100K', 'Giao tại sảnh tòa nhà văn phòng Quận 3'],
                 [2, 'Đã giao', 'COD', 'DaThanhToan', [[1, 1], [19, 1], [20, 1]], 'BOOK2026', null],
-                [2, 'Đã giao', 'VIETQR', 'DaThanhToan', [[29, 1], [31, 1]], 'VIP50K', 'Bọc màng co kỹ giúp mình nhé'],
+                [2, 'Đã giao', 'COD', 'DaThanhToan', [[29, 1], [31, 1]], 'VIP50K', 'Bọc màng co kỹ giúp mình nhé'],
                 [2, 'Đã giao', 'COD', 'DaThanhToan', [[17, 1], [18, 1]], 'SVIT20', null],
 
                 // Ngày -1 (hôm qua)
-                [1, 'Đã giao', 'VIETQR', 'DaThanhToan', [[27, 1], [3, 1]], 'VIP50K', 'Giao nhanh nội thành rất ưng ý'],
+                [1, 'Đã giao', 'COD', 'DaThanhToan', [[27, 1], [3, 1]], 'VIP50K', 'Giao nhanh nội thành rất ưng ý'],
                 [1, 'Đã giao', 'COD', 'DaThanhToan', [[10, 1], [12, 1], [34, 1]], 'FLASH15', 'Gửi lễ tân chung cư Sunrise City Q.7'],
                 [1, 'Đã giao', 'COD', 'DaThanhToan', [[33, 1], [35, 1]], 'BOOK2026', null],
-                [1, 'Đang giao', 'VIETQR', 'DaThanhToan', [[28, 1], [31, 1]], 'FLASH15', 'Đã chuyển khoản đủ qua MB Bank'],
+                [1, 'Đang giao', 'COD', 'ChuaThanhToan', [[28, 1], [31, 1]], 'FLASH15', 'Thu tiền mặt khi giao hàng'],
                 [1, 'Đang giao', 'COD', 'ChuaThanhToan', [[21, 1], [22, 1]], 'WELCOME10', 'Giao trước 17h chiều giúp mình'],
 
                 // Hôm nay (Ngày 0) — Có đủ Đã giao sáng nay, Đang giao, Đang xử lý và Chờ duyệt mới tinh
-                [0, 'Đã giao', 'VIETQR', 'DaThanhToan', [[25, 1], [12, 1]], 'FLASH15', 'Khách quen nhận hàng buổi sáng'],
+                [0, 'Đã giao', 'COD', 'DaThanhToan', [[25, 1], [12, 1]], 'FLASH15', 'Khách quen nhận hàng buổi sáng'],
                 [0, 'Đã giao', 'COD', 'DaThanhToan', [[19, 1], [34, 1]], 'WELCOME10', null],
                 [0, 'Đang giao', 'COD', 'ChuaThanhToan', [[23, 1], [24, 1]], 'BOOK2026', 'Shipper gọi trước 10 phút'],
-                [0, 'Đang xử lý', 'VIETQR', 'DaThanhToan', [[26, 1], [29, 1]], 'VIP50K', 'Đã đối soát biên lai VietQR, đang đóng gói thùng xốp'],
-                [0, 'Đang xử lý', 'VIETQR', 'ChoXacNhanCK', [[41, 1], [38, 1]], 'BOOK2026', 'Mình vừa quét QR thanh toán nội dung BOOKSTORE'],
+                [0, 'Đang xử lý', 'COD', 'ChuaThanhToan', [[26, 1], [29, 1]], 'VIP50K', 'Thu tiền mặt khi giao hàng'],
+                [0, 'Đang xử lý', 'COD', 'ChuaThanhToan', [[41, 1], [38, 1]], 'BOOK2026', 'Thu tiền mặt khi giao hàng'],
                 [0, 'Đang xử lý', 'COD', 'ChuaThanhToan', [[15, 1], [17, 1]], 'WELCOME10', null],
                 [0, 'ChoDuyet', 'COD', 'ChuaThanhToan', [[27, 1], [30, 1]], 'VIP50K', 'Kiểm tra ngoại quan sách trước khi thanh toán cho bưu tá'],
-                [0, 'ChoDuyet', 'VIETQR', 'ChoXacNhanCK', [[42, 1], [43, 1]], 'BOOK2026', 'Nhờ shop duyệt sớm để mình kịp học tuần tới'],
+                [0, 'ChoDuyet', 'COD', 'ChuaThanhToan', [[42, 1], [43, 1]], 'BOOK2026', 'Nhờ shop duyệt sớm để mình kịp học tuần tới'],
                 [0, 'ChoDuyet', 'COD', 'ChuaThanhToan', [[19, 1], [20, 1], [21, 1]], 'BOOK2026', 'Giao giờ hành chính tại văn phòng Đà Nẵng'],
                 [0, 'ChoDuyet', 'COD', 'ChuaThanhToan', [[0, 1], [2, 1]], 'SVIT20', null],
             ];
@@ -487,7 +487,6 @@ class RealisticFakeDataSeeder extends Seeder
                 $payStatus = [
                     'DaThanhToan' => DonHang::TT_PAID,
                     'ChuaThanhToan' => DonHang::TT_PENDING,
-                    'ChoXacNhanCK' => DonHang::TT_PENDING_VERIFY,
                 ][$payStatus] ?? $payStatus;
                 $kh = $buyerPool[$idx % $buyerPool->count()];
                 $subtotal = 0;
@@ -577,7 +576,7 @@ class RealisticFakeDataSeeder extends Seeder
                 [5, 'Mua tặng sinh nhật bạn thân mà bạn khen mãi. Bìa ngoài nhìn sang và tinh tế hơn trên ảnh rất nhiều.'],
                 [5, 'Kiến thức hệ thống bài bản, ví dụ minh họa sát thực tế đi làm. Dân kỹ thuật hay quản lý đọc đều rút ra được nhiều bài học hay.'],
                 [4, 'Chữ in sắc nét, giấy thơm mùi sách mới. Một vài chương đầu hơi nặng lý thuyết nhưng càng đọc về cuối càng cuốn.'],
-                [5, 'Đã mua lần thứ 3 tại Bookstore, lần nào cũng hài lòng từ khâu đóng gói tới tốc độ xác nhận VietQR. Sẽ ủng hộ dài lâu!'],
+                [5, 'Đã mua lần thứ 3 tại Bookstore, lần nào cũng hài lòng từ khâu đóng gói tới tốc độ giao hàng. Sẽ ủng hộ dài lâu!'],
                 [5, 'Cuốn sách giúp mình thay đổi hẳn góc nhìn về quản lý tài chính và thói quen hàng ngày. Đáng đồng tiền bát gạo.'],
                 [5, 'Truyện lôi cuốn nghẹt thở tới tận trang cuối cùng, cú twist thực sự không đoán trước được. Fan trinh thám không thể bỏ qua!'],
                 [4, 'Sách chuẩn NXB có tem đầy đủ. Hộp carton hơi cấn nhẹ bên ngoài nhưng sách bên trong nguyên vẹn 100%.'],

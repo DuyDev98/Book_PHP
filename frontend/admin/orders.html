@@ -57,18 +57,10 @@
                                 <option value="Đã hủy">Đã hủy (Đã hoàn kho)</option>
                             </select>
                         </div>
-                        <div class="col-md-2">
-                            <select id="filterPaymentMethod" class="form-select" onchange="loadAdminOrders(1)">
-                                <option value="">-- Mọi phương thức TT --</option>
-                                <option value="COD">Tiền mặt (COD)</option>
-                                <option value="VIETQR">Chuyển khoản VietQR</option>
-                            </select>
-                        </div>
-                        <div class="col-md-2">
+                        <div class="col-md-4">
                             <select id="filterPaymentStatus" class="form-select" onchange="loadAdminOrders(1)" aria-label="Lọc trạng thái thanh toán">
                                 <option value="">-- Trạng thái TT --</option>
                                 <option value="pending">Chưa thanh toán</option>
-                                <option value="pending_verify">Chờ xác nhận chuyển khoản</option>
                                 <option value="paid">Đã thanh toán</option>
                             </select>
                         </div>
@@ -135,6 +127,7 @@
 
         function renderPaymentCell(o) {
             const method = (o.PhuongThucThanhToan || 'COD').toUpperCase();
+            const methodLabel = method === 'VIETQR' ? 'VietQR (đơn cũ)' : method;
             const pStatus = o.TrangThaiThanhToan || 'pending';
             const paymentRef = String(o.payment_ref || '');
             let badge = '<span class="badge bg-light text-secondary border">Thu hộ COD</span>';
@@ -147,24 +140,23 @@
             } else if (pStatus === 'paid') {
                 badge = '<span class="badge bg-success-subtle text-success">Đã thanh toán</span>';
             } else if (method === 'VIETQR') {
-                badge = pStatus === 'pending_verify'
-                    ? `<span class="badge bg-info-subtle text-info-emphasis">Khách báo đã chuyển khoản</span>${o.payment_reported_at ? `<small class="d-block text-muted">${escapeHtml(new Date(o.payment_reported_at).toLocaleString('vi-VN'))}</small>` : ''}`
-                    : '<span class="badge bg-warning-subtle text-warning-emphasis">Chờ thanh toán VietQR</span>';
+                badge = '<span class="badge bg-warning-subtle text-warning-emphasis">Thanh toán cũ, xử lý ngoài hệ thống</span>';
             }
-            return `<div class="small fw-bold">${escapeHtml(method)}</div>${badge}`;
+            const cancelRequestBadge = o.cancellation_request_status === 'pending'
+                ? '<span class="badge bg-warning text-dark d-block mt-1">Khách yêu cầu hủy</span>'
+                : '';
+            return `<div class="small fw-bold">${escapeHtml(methodLabel)}</div>${badge}${cancelRequestBadge}`;
         }
 
         async function loadAdminOrders(page = 1) {
             const search = document.getElementById('searchOrderInput').value.trim();
             const status = document.getElementById('filterStatus').value;
-            const paymentMethod = document.getElementById('filterPaymentMethod').value;
             const paymentStatus = document.getElementById('filterPaymentStatus').value;
 
             try {
                 const res = await api.get('/admin/orders', {
                     search: search,
                     status: status,
-                    payment_method: paymentMethod,
                     payment_status: paymentStatus,
                     page: page,
                     per_page: 10
@@ -255,9 +247,7 @@
             const paymentRef = String(o.payment_ref || '');
             const isMockPayment = paymentRef.toUpperCase().startsWith('MOCK-');
             const isCancelled = ['Đã hủy', 'DaHuy'].includes(o.TrangThai);
-            const isPendingVietQr = paymentMethod === 'VIETQR'
-                && ['pending', 'pending_verify'].includes(pStatus)
-                && !isCancelled;
+            const isLegacyTransfer = paymentMethod === 'VIETQR';
             const canModifyItems = !['Đã giao', 'DaGiao', 'Đã hủy', 'DaHuy'].includes(o.TrangThai)
                 && pStatus !== 'paid';
             const items = (o.chi_tiets || []).map(item => {
@@ -285,9 +275,42 @@
             }).join('');
 
             const showRefundOptions = isCancelled || ['CanHoanTien', 'DaHoanTien'].includes(pStatus);
+            let cancellationRequestPanel = '';
+            if (o.cancellation_request_status === 'pending') {
+                cancellationRequestPanel = `
+                    <div class="alert alert-warning">
+                        <strong><i class="bi bi-envelope-exclamation me-1"></i>Khách yêu cầu hủy đơn</strong>
+                        <div class="small mt-1">Lý do: ${escapeHtml(o.cancellation_request_reason || 'Không có')}</div>
+                        ${o.cancellation_requested_at ? `<div class="small">Gửi lúc: ${escapeHtml(new Date(o.cancellation_requested_at).toLocaleString('vi-VN'))}</div>` : ''}
+                        <div class="d-flex flex-wrap gap-2 mt-3">
+                            <button type="button" class="btn btn-success btn-sm fw-semibold" onclick="reviewCancellationRequest(${o.MaDH}, 'approve')">
+                                <i class="bi bi-check-circle me-1"></i>Duyệt hủy, chuyển chờ hoàn tiền
+                            </button>
+                            <button type="button" class="btn btn-outline-danger btn-sm fw-semibold" onclick="reviewCancellationRequest(${o.MaDH}, 'reject')">
+                                <i class="bi bi-x-circle me-1"></i>Từ chối yêu cầu
+                            </button>
+                        </div>
+                    </div>
+                `;
+            } else if (o.cancellation_request_status === 'rejected') {
+                cancellationRequestPanel = `
+                    <div class="alert alert-secondary">
+                        <strong>Yêu cầu hủy đã bị từ chối</strong>
+                        ${o.cancellation_request_admin_note ? `<div class="small mt-1">Lý do: ${escapeHtml(o.cancellation_request_admin_note)}</div>` : ''}
+                        ${o.cancellation_request_reviewed_at ? `<div class="small">Xử lý lúc: ${escapeHtml(new Date(o.cancellation_request_reviewed_at).toLocaleString('vi-VN'))}</div>` : ''}
+                    </div>
+                `;
+            } else if (o.cancellation_request_status === 'approved') {
+                cancellationRequestPanel = `
+                    <div class="alert alert-success">
+                        <strong><i class="bi bi-check-circle me-1"></i>Yêu cầu hủy đã được duyệt</strong>
+                        ${o.cancellation_request_reviewed_at ? `<div class="small">Duyệt lúc: ${escapeHtml(new Date(o.cancellation_request_reviewed_at).toLocaleString('vi-VN'))}</div>` : ''}
+                    </div>
+                `;
+            }
             const paymentStatusLabel = {
                 pending: 'Chưa thanh toán',
-                pending_verify: 'Khách báo chuyển khoản — chờ xác nhận',
+                pending_verify: 'Đơn chuyển khoản cũ chưa đối soát',
                 paid: 'Đã thanh toán',
                 CanHoanTien: 'Cần hoàn tiền cho khách',
                 DaHoanTien: 'Đã hoàn tiền cho khách'
@@ -301,27 +324,11 @@
                         ${o.paid_at ? `<div class="small">Thời điểm giả lập: ${escapeHtml(new Date(o.paid_at).toLocaleString('vi-VN'))}</div>` : ''}
                     </div>
                 `;
-            } else if (isPendingVietQr) {
+            } else if (isLegacyTransfer && ['pending', 'pending_verify'].includes(pStatus)) {
                 paymentReviewPanel = `
-                    <div class="alert alert-warning">
-                        <strong><i class="bi bi-bank me-1"></i>${pStatus === 'pending_verify' ? 'Khách báo đã chuyển khoản — chờ đối soát' : 'Đơn VietQR đang chờ thanh toán'}</strong>
-                        <div class="small mt-1">Chỉ xác nhận sau khi tiền đã xuất hiện trong sao kê tài khoản. Không xác nhận chỉ dựa trên ảnh chụp giao dịch từ khách.</div>
-                        ${o.payment_reported_at
-                            ? `<div class="small mt-2"><strong>Khách đã báo chuyển khoản</strong> lúc ${escapeHtml(new Date(o.payment_reported_at).toLocaleString('vi-VN'))}. Việc này chưa xác nhận tiền đã vào tài khoản.</div>`
-                            : '<div class="small mt-2">Khách chưa báo đã chuyển khoản.</div>'}
-                        <div class="small mt-2">Số tiền cần nhận: <strong>${formatMoney(o.TongTien)}</strong></div>
-                        <div class="small">Nội dung chuyển khoản: <code>BOOKSTORE DH${escapeHtml(o.MaDH)}</code></div>
-                        <button type="button" class="btn btn-success btn-sm mt-3 fw-semibold" onclick="confirmVietQrPayment(${o.MaDH}, ${Number(o.TongTien) || 0})">
-                            <i class="bi bi-check-circle me-1"></i>Đã đối chiếu tiền vào — xác nhận
-                        </button>
-                    </div>
-                `;
-            } else if (isCancelled && paymentMethod === 'VIETQR' && pStatus === 'pending_verify') {
-                paymentReviewPanel = `
-                    <div class="alert alert-danger">
-                        <strong><i class="bi bi-exclamation-triangle me-1"></i>Đơn đã hủy sau khi khách báo chuyển khoản</strong>
-                        <div class="small mt-1">Đối chiếu sao kê ngân hàng. Nếu tiền đã vào, cập nhật xử lý hoàn tiền; trạng thái báo chuyển khoản không chứng minh tiền đã nhận.</div>
-                        ${o.payment_reported_at ? `<div class="small mt-1">Khách báo lúc ${escapeHtml(new Date(o.payment_reported_at).toLocaleString('vi-VN'))}.</div>` : ''}
+                    <div class="alert alert-secondary">
+                        <strong><i class="bi bi-exclamation-circle me-1"></i>Đơn dùng phương thức thanh toán cũ đã ngừng</strong>
+                        <div class="small mt-1">Không thể tạo QR hoặc đối soát từ hệ thống. Giữ nguyên dữ liệu lịch sử; nếu cần xử lý đơn này, liên hệ khách và cập nhật trạng thái thủ công.</div>
                     </div>
                 `;
             } else if (pStatus === 'CanHoanTien') {
@@ -331,10 +338,10 @@
                         <div class="small mt-1">Dashboard vẫn tính khoản tiền này cho đến khi hoàn tiền qua ngân hàng và cập nhật trạng thái “Đã hoàn tiền”.</div>
                     </div>
                 `;
-            } else if (paymentMethod === 'VIETQR' && pStatus === 'paid') {
+            } else if (isLegacyTransfer && pStatus === 'paid') {
                 paymentReviewPanel = `
                     <div class="alert alert-success">
-                        <strong><i class="bi bi-check-circle-fill me-1"></i>Đã xác nhận thanh toán VietQR</strong>
+                        <strong><i class="bi bi-check-circle-fill me-1"></i>Đơn thanh toán cũ đã được ghi nhận</strong>
                         ${paymentRef ? `<div class="small mt-1">Mã giao dịch ngân hàng: <code>${escapeHtml(paymentRef)}</code></div>` : '<div class="small mt-1">Không lưu mã giao dịch ngân hàng.</div>'}
                         ${o.paid_at ? `<div class="small">Thời điểm xác nhận: ${escapeHtml(new Date(o.paid_at).toLocaleString('vi-VN'))}</div>` : ''}
                     </div>
@@ -354,7 +361,7 @@
                         <small class="text-muted d-block">Khách hàng:</small>
                         <strong class="text-dark">${escapeHtml(o.khach_hang ? o.khach_hang.HoTen : 'Khách vãng lai')}</strong> (${escapeHtml(o.khach_hang ? o.khach_hang.Username : '')})
                         <div class="small text-muted mt-1"><i class="bi bi-telephone me-1"></i>${escapeHtml(o.khach_hang ? (o.khach_hang.SDienThoai || '-') : '-')}</div>
-                        <div class="small text-primary fw-semibold mt-1"><i class="bi bi-credit-card me-1"></i>Phương thức: ${escapeHtml(o.PhuongThucThanhToan || 'COD')}</div>
+                        <div class="small text-primary fw-semibold mt-1"><i class="bi bi-credit-card me-1"></i>Phương thức: ${escapeHtml(isLegacyTransfer ? 'VietQR (đơn cũ, hiện đã tắt)' : (o.PhuongThucThanhToan || 'COD'))}</div>
                     </div>
                     <div class="col-md-6">
                         <small class="text-muted d-block">Địa chỉ nhận hàng:</small>
@@ -364,6 +371,7 @@
                 </div>
 
                 ${paymentReviewPanel}
+                ${cancellationRequestPanel}
 
                 <!-- Danh sách món đặt -->
                 <h6 class="fw-bold mb-2">Sản phẩm trong đơn:</h6>
@@ -420,7 +428,7 @@
                         </div>
                     </div>
                     <small class="text-muted d-block mt-2">
-                        <i class="bi bi-info-circle me-1"></i>Xác nhận tiền VietQR bằng nút đối soát phía trên. Khi đơn bị hủy, kho và lượt dùng voucher được hoàn lại.
+                        <i class="bi bi-info-circle me-1"></i>COD được thu khi giao hàng. Khi đơn bị hủy, kho và lượt dùng voucher được hoàn lại.
                     </small>
                 </div>
             `;
@@ -428,30 +436,43 @@
             document.getElementById('detailModalBody').innerHTML = html;
         }
 
-        async function confirmVietQrPayment(id, amount) {
-            const result = await Swal.fire({
-                title: 'Xác nhận đã nhận tiền?',
-                html: `Đối chiếu sao kê ngân hàng: nhận đúng <strong>${formatMoney(amount)}</strong> với nội dung <code>BOOKSTORE DH${id}</code>.<br><span class="text-danger small">Không xác nhận nếu chỉ mới thấy ảnh chụp/biên lai do khách gửi.</span>`,
-                input: 'text',
-                inputLabel: 'Mã giao dịch trên sao kê (nếu có)',
-                inputPlaceholder: 'Nhập mã giao dịch ngân hàng',
-                inputAttributes: { maxlength: 64, autocomplete: 'off' },
-                inputValidator: value => value && value.trim().toUpperCase().startsWith('MOCK-')
-                    ? 'Mã MOCK chỉ dùng cho giao dịch demo.'
-                    : undefined,
-                icon: 'warning',
-                showCancelButton: true,
-                confirmButtonText: 'Đã đối chiếu — xác nhận tiền vào',
-                cancelButtonText: 'Hủy',
-                confirmButtonColor: '#198754'
-            });
-
-            if (!result.isConfirmed) return;
+        async function reviewCancellationRequest(id, decision) {
+            let adminNote = null;
+            if (decision === 'reject') {
+                const result = await Swal.fire({
+                    title: 'Từ chối yêu cầu hủy?',
+                    input: 'textarea',
+                    inputLabel: 'Lý do từ chối',
+                    inputPlaceholder: 'Nhập lý do để khách hàng biết',
+                    inputAttributes: { maxlength: 500 },
+                    inputValidator: value => !value || !value.trim()
+                        ? 'Vui lòng nhập lý do từ chối.'
+                        : undefined,
+                    icon: 'warning',
+                    showCancelButton: true,
+                    confirmButtonText: 'Từ chối yêu cầu',
+                    cancelButtonText: 'Quay lại',
+                    confirmButtonColor: '#dc2626'
+                });
+                if (!result.isConfirmed) return;
+                adminNote = result.value.trim();
+            } else {
+                const result = await Swal.fire({
+                    title: 'Duyệt yêu cầu hủy đơn?',
+                    text: 'Đơn sẽ bị hủy, hàng được hoàn kho và khoản đã nhận sẽ chuyển sang chờ hoàn tiền.',
+                    icon: 'warning',
+                    showCancelButton: true,
+                    confirmButtonText: 'Duyệt hủy đơn',
+                    cancelButtonText: 'Quay lại',
+                    confirmButtonColor: '#198754'
+                });
+                if (!result.isConfirmed) return;
+            }
 
             try {
-                const paymentRef = String(result.value || '').trim();
-                const response = await api.post(`/admin/orders/${id}/confirm-paid`, {
-                    payment_ref: paymentRef || null
+                const response = await api.post(`/admin/orders/${id}/cancel-request/review`, {
+                    decision: decision,
+                    admin_note: adminNote
                 });
                 showToast(response.message, 'success');
                 await viewOrderDetail(id);
@@ -570,7 +591,6 @@
         async function exportOrdersExcel() {
             const search = document.getElementById('searchOrderInput').value.trim();
             const status = document.getElementById('filterStatus').value;
-            const paymentMethod = document.getElementById('filterPaymentMethod').value;
             const paymentStatus = document.getElementById('filterPaymentStatus').value;
 
             try {
@@ -578,7 +598,6 @@
                 const res = await api.get('/admin/orders', {
                     search: search,
                     status: status,
-                    payment_method: paymentMethod,
                     payment_status: paymentStatus,
                     page: 1,
                     per_page: 500

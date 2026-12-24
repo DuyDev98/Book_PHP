@@ -196,9 +196,9 @@ class PracticalEcommerceAndBugfixesTest extends TestCase
     }
 
     /**
-     * 7. Mã giảm giá (Voucher BOOK2026), Mua ngay độc lập (không xóa giỏ cũ), Thanh toán VietQR & Hoàn voucher khi hủy đơn
+     * 7. Mã giảm giá (Voucher BOOK2026), Mua ngay độc lập (không xóa giỏ cũ), COD & Hoàn voucher khi hủy đơn
      */
-    public function test_coupon_buy_now_vietqr_and_cancel_refunds_coupon_usage(): void
+    public function test_coupon_buy_now_cod_and_cancel_refunds_coupon_usage(): void
     {
         $coupon = MaGiamGia::where('Code', 'BOOK2026')->firstOrFail();
         $initialUsed = $coupon->DaSuDung;
@@ -233,11 +233,11 @@ class PracticalEcommerceAndBugfixesTest extends TestCase
             ['SoLuong' => 1]
         );
 
-        // Đặt hàng Mua Ngay kèm mã BOOK2026 & phương thức VIETQR
+        // Đặt hàng Mua Ngay kèm mã BOOK2026 & thanh toán COD
         $orderRes = $this->actingAs($this->customerUser, 'sanctum')->postJson('/api/orders/create', [
             'DiaChiGiaoHang' => '55 Giải Phóng, Hà Nội',
             'MaGiamGia' => 'BOOK2026',
-            'PhuongThucThanhToan' => 'VIETQR',
+            'PhuongThucThanhToan' => 'COD',
             'buy_now' => true,
             'items' => [
                 ['MaSach' => $buyNowBook->MaSach, 'SoLuong' => 1],
@@ -247,7 +247,7 @@ class PracticalEcommerceAndBugfixesTest extends TestCase
         $orderRes->assertStatus(201);
         $orderId = $orderRes->json('data.MaDH');
         $this->assertEquals(320000, (float) $orderRes->json('data.TongTien')); // 350k - 30k + freeship (0)
-        $this->assertEquals('VIETQR', $orderRes->json('data.PhuongThucThanhToan'));
+        $this->assertEquals('COD', $orderRes->json('data.PhuongThucThanhToan'));
         $this->assertEquals(DonHang::TT_PENDING, $orderRes->json('data.TrangThaiThanhToan'));
         $this->assertEquals($initialUsed + 1, $coupon->fresh()->DaSuDung);
 

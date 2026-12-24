@@ -305,7 +305,7 @@ class DatabaseSeeder extends Seeder
             'NgayDat' => Carbon::now(),
             'TongTien' => 318000,
             'PhiVanChuyen' => 30000,
-            'PhuongThucThanhToan' => 'VIETQR',
+            'PhuongThucThanhToan' => 'COD',
             'TrangThaiThanhToan' => DonHang::TT_PAID,
             'paid_at' => Carbon::now(),
             'DiaChiGiaoHang' => 'Số 456 Nguyễn Huệ, Quận 1, TP.HCM',

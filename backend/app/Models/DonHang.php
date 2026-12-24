@@ -43,6 +43,12 @@ class DonHang extends Model
 
     public const TT_DA_HOAN_TIEN = 'DaHoanTien';
 
+    public const CANCELLATION_REQUEST_PENDING = 'pending';
+
+    public const CANCELLATION_REQUEST_APPROVED = 'approved';
+
+    public const CANCELLATION_REQUEST_REJECTED = 'rejected';
+
     public const TRANG_THAI_THANH_TOAN = [
         self::TT_PENDING,
         self::TT_PENDING_VERIFY,
@@ -74,6 +80,11 @@ class DonHang extends Model
         'payment_ref',
         'paid_at',
         'payment_reported_at',
+        'cancellation_request_status',
+        'cancellation_request_reason',
+        'cancellation_requested_at',
+        'cancellation_request_reviewed_at',
+        'cancellation_request_admin_note',
         'DiaChiGiaoHang',
         'GhiChuGiaoHang',
         'TrangThai',
@@ -87,6 +98,8 @@ class DonHang extends Model
         'NgayDat' => 'datetime',
         'paid_at' => 'datetime',
         'payment_reported_at' => 'datetime',
+        'cancellation_requested_at' => 'datetime',
+        'cancellation_request_reviewed_at' => 'datetime',
     ];
 
     public function khachHang()
@@ -228,11 +241,77 @@ class DonHang extends Model
             $order->hoanKhoVaVoucher();
             $order->TrangThai = self::DA_HUY;
             $order->TrangThaiThanhToan = self::thanhToanKhiHuy($order->TrangThaiThanhToan, $order->payment_ref);
+            if ($byAdmin && $order->cancellation_request_status === self::CANCELLATION_REQUEST_PENDING) {
+                $order->cancellation_request_status = self::CANCELLATION_REQUEST_APPROVED;
+                $order->cancellation_request_reviewed_at = now();
+            }
             $order->save();
 
             $this->dongBoTu($order);
 
             return true;
+        });
+    }
+
+    public function guiYeuCauHuy(string $reason): void
+    {
+        DB::transaction(function () use ($reason) {
+            $order = $this->khoaBanGhi();
+
+            if (! in_array($order->trangThaiChuan(), [self::CHO_DUYET, self::DANG_XU_LY], true)) {
+                throw new \RuntimeException('Chỉ có thể yêu cầu hủy trước khi đơn bắt đầu giao.');
+            }
+            if ($order->TrangThaiThanhToan !== self::TT_PAID) {
+                throw new \RuntimeException('Chỉ đơn đã thanh toán cần gửi yêu cầu hủy.');
+            }
+            if ($order->cancellation_request_status === self::CANCELLATION_REQUEST_PENDING) {
+                throw new \RuntimeException('Yêu cầu hủy đơn này đang chờ Admin xử lý.');
+            }
+
+            $order->cancellation_request_status = self::CANCELLATION_REQUEST_PENDING;
+            $order->cancellation_request_reason = $reason;
+            $order->cancellation_requested_at = now();
+            $order->cancellation_request_reviewed_at = null;
+            $order->cancellation_request_admin_note = null;
+            $order->save();
+
+            $this->dongBoTu($order);
+        });
+    }
+
+    public function xuLyYeuCauHuy(bool $approved, ?string $adminNote = null): void
+    {
+        DB::transaction(function () use ($approved, $adminNote) {
+            $order = $this->khoaBanGhi();
+
+            if ($order->cancellation_request_status !== self::CANCELLATION_REQUEST_PENDING) {
+                throw new \RuntimeException('Đơn hàng không có yêu cầu hủy đang chờ xử lý.');
+            }
+            if (! in_array($order->trangThaiChuan(), [self::CHO_DUYET, self::DANG_XU_LY], true)) {
+                throw new \RuntimeException('Không thể xử lý yêu cầu hủy sau khi đơn bắt đầu giao.');
+            }
+
+            if ($approved) {
+                if ($order->TrangThaiThanhToan !== self::TT_PAID) {
+                    throw new \RuntimeException('Đơn hàng không còn ở trạng thái đã thanh toán.');
+                }
+
+                $order->hoanKhoVaVoucher();
+                $order->TrangThai = self::DA_HUY;
+                $order->TrangThaiThanhToan = self::thanhToanKhiHuy(
+                    $order->TrangThaiThanhToan,
+                    $order->payment_ref
+                );
+                $order->cancellation_request_status = self::CANCELLATION_REQUEST_APPROVED;
+            } else {
+                $order->cancellation_request_status = self::CANCELLATION_REQUEST_REJECTED;
+            }
+
+            $order->cancellation_request_admin_note = $adminNote;
+            $order->cancellation_request_reviewed_at = now();
+            $order->save();
+
+            $this->dongBoTu($order);
         });
     }
 
@@ -280,6 +359,10 @@ class DonHang extends Model
             if ($oldStatus !== $newStatus && ! self::chuyenTrangThaiHopLe($oldStatus, $newStatus)) {
                 throw new \RuntimeException("Không thể chuyển đơn hàng từ '{$oldStatus}' sang '{$newStatus}'.");
             }
+            if ($order->cancellation_request_status === self::CANCELLATION_REQUEST_PENDING
+                && in_array($newStatus, [self::DANG_GIAO, self::DA_GIAO], true)) {
+                throw new \RuntimeException('Hãy xử lý yêu cầu hủy của khách trước khi bắt đầu giao đơn.');
+            }
 
             $refundStatuses = [self::TT_CAN_HOAN_TIEN, self::TT_DA_HOAN_TIEN];
             $isAllowedRefundUpdate = $newStatus === self::DA_HUY
@@ -320,6 +403,12 @@ class DonHang extends Model
             }
 
             $order->TrangThai = $newStatus;
+            if ($newStatus === self::DA_HUY
+                && $oldStatus !== self::DA_HUY
+                && $order->cancellation_request_status === self::CANCELLATION_REQUEST_PENDING) {
+                $order->cancellation_request_status = self::CANCELLATION_REQUEST_APPROVED;
+                $order->cancellation_request_reviewed_at = now();
+            }
             $order->TrangThaiThanhToan = self::xacDinhThanhToan(
                 $oldStatus,
                 $newStatus,

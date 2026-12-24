@@ -57,6 +57,7 @@ class OrderPaymentAndRevenueTest extends TestCase
 
         $response->assertStatus(201);
         $orderData = $response->json('data');
+        $this->assertSame('COD', $orderData['PhuongThucThanhToan']);
 
         $this->book1->refresh();
         $this->assertEquals($initialStock - 2, $this->book1->SoLuongTon, 'Tồn kho phải trừ 2 cuốn');
@@ -68,73 +69,7 @@ class OrderPaymentAndRevenueTest extends TestCase
         $this->assertEquals($expectedTotal, (float) $orderData['TongTien'], 'Tổng tiền thanh toán phải tính đúng');
     }
 
-    public function test_mock_payment_is_disabled_outside_local_or_staging()
-    {
-        app()->detectEnvironment(fn () => 'production');
-
-        $order = DonHang::create([
-            'MaKH' => $this->customer->MaKH,
-            'NgayDat' => now(),
-            'TongTien' => 130000,
-            'PhiVanChuyen' => 30000,
-            'PhuongThucThanhToan' => 'VIETQR',
-            'TrangThaiThanhToan' => DonHang::TT_PENDING_VERIFY,
-            'DiaChiGiaoHang' => 'Hà Nội',
-            'TrangThai' => DonHang::CHO_DUYET,
-        ]);
-
-        $this->actingAs($this->customerUser, 'sanctum')
-            ->postJson("/api/orders/{$order->MaDH}/mock-pay")
-            ->assertForbidden()
-            ->assertJsonPath('success', false);
-
-        $this->assertSame(DonHang::TT_PENDING_VERIFY, $order->fresh()->TrangThaiThanhToan);
-        $this->assertNull($order->fresh()->payment_ref);
-    }
-
-    public function test_mock_payment_is_idempotent_for_owner_vietqr_order()
-    {
-        app()->detectEnvironment(fn () => 'local');
-        $initialStock = $this->book1->SoLuongTon;
-
-        $order = DonHang::create([
-            'MaKH' => $this->customer->MaKH,
-            'NgayDat' => now(),
-            'TongTien' => 130000,
-            'PhiVanChuyen' => 30000,
-            'PhuongThucThanhToan' => 'VIETQR',
-            'TrangThaiThanhToan' => DonHang::TT_PENDING_VERIFY,
-            'DiaChiGiaoHang' => 'Hà Nội',
-            'TrangThai' => DonHang::CHO_DUYET,
-        ]);
-
-        $endpoint = "/api/orders/{$order->MaDH}/mock-pay";
-        $otherCustomer = User::where('VaiTro', 'customer')
-            ->where('Username', '!=', $this->customerUser->Username)
-            ->firstOrFail();
-        $this->actingAs($otherCustomer, 'sanctum')
-            ->postJson($endpoint)
-            ->assertNotFound();
-
-        $first = $this->actingAs($this->customerUser, 'sanctum')->postJson($endpoint);
-        $first->assertOk()
-            ->assertJsonPath('data.TrangThaiThanhToan', DonHang::TT_PAID);
-        $paymentRef = $first->json('data.payment_ref');
-        $paidAt = $first->json('data.paid_at');
-
-        $this->assertStringStartsWith('MOCK-', $paymentRef);
-        $this->assertNotEmpty($paidAt);
-
-        $this->postJson($endpoint)
-            ->assertOk()
-            ->assertJsonPath('data.payment_ref', $paymentRef)
-            ->assertJsonPath('data.paid_at', $paidAt);
-
-        $this->assertSame($initialStock, $this->book1->fresh()->SoLuongTon);
-        $this->assertSame(DonHang::CHO_DUYET, $order->fresh()->TrangThai);
-    }
-
-    public function test_cancelling_a_demo_paid_order_does_not_create_a_real_refund_due()
+    public function test_cancelling_a_legacy_demo_order_does_not_create_a_real_refund_due()
     {
         $order = DonHang::create([
             'MaKH' => $this->customer->MaKH,
@@ -155,142 +90,20 @@ class OrderPaymentAndRevenueTest extends TestCase
             ->assertJsonPath('data.TrangThaiThanhToan', DonHang::TT_PENDING);
     }
 
-    public function test_admin_confirms_vietqr_only_after_reconciliation_and_records_reference()
+    public function test_checkout_rejects_non_cod_payment_methods()
     {
-        $order = DonHang::create([
-            'MaKH' => $this->customer->MaKH,
-            'NgayDat' => now(),
-            'TongTien' => 130000,
-            'PhiVanChuyen' => 30000,
-            'PhuongThucThanhToan' => 'VIETQR',
-            'TrangThaiThanhToan' => DonHang::TT_PENDING_VERIFY,
-            'DiaChiGiaoHang' => 'Hà Nội',
-            'TrangThai' => DonHang::CHO_DUYET,
-        ]);
-        $initialStock = $this->book1->SoLuongTon;
-        $this->book1->decrement('SoLuongTon', 1);
-        ChiTietDonHang::create([
-            'MaDH' => $order->MaDH,
-            'MaSach' => $this->book1->MaSach,
-            'SoLuong' => 1,
-            'DonGia' => 100000,
-        ]);
-        $endpoint = "/api/admin/orders/{$order->MaDH}/confirm-paid";
+        $response = $this->actingAs($this->customerUser, 'sanctum')
+            ->postJson('/api/orders/create', [
+                'DiaChiGiaoHang' => '123 Đường ABC, Hà Nội',
+                'PhuongThucThanhToan' => 'VIETQR',
+                'buy_now' => true,
+                'items' => [
+                    ['MaSach' => $this->book1->MaSach, 'SoLuong' => 1],
+                ],
+            ]);
 
-        $this->actingAs($this->customerUser, 'sanctum')
-            ->postJson($endpoint, ['payment_ref' => 'BANK-REF-901'])
-            ->assertForbidden();
-
-        $response = $this->actingAs($this->adminUser, 'sanctum')
-            ->postJson($endpoint, ['payment_ref' => 'BANK-REF-901']);
-        $response->assertOk()
-            ->assertJsonPath('data.TrangThaiThanhToan', DonHang::TT_PAID)
-            ->assertJsonPath('data.payment_ref', 'BANK-REF-901');
-
-        $order->refresh();
-        $this->assertNotNull($order->paid_at);
-        $this->assertSame(DonHang::CHO_DUYET, $order->TrangThai);
-        $this->assertSame($initialStock - 1, $this->book1->fresh()->SoLuongTon);
-
-        $this->postJson($endpoint)->assertOk();
-
-        $demoOrder = DonHang::create([
-            'MaKH' => $this->customer->MaKH,
-            'NgayDat' => now(),
-            'TongTien' => 130000,
-            'PhiVanChuyen' => 30000,
-            'PhuongThucThanhToan' => 'VIETQR',
-            'TrangThaiThanhToan' => DonHang::TT_PENDING_VERIFY,
-            'DiaChiGiaoHang' => 'Hà Nội',
-            'TrangThai' => DonHang::CHO_DUYET,
-        ]);
-        $this->postJson("/api/admin/orders/{$demoOrder->MaDH}/confirm-paid", [
-            'payment_ref' => 'MOCK-CANNOT-VERIFY',
-        ])->assertUnprocessable();
-        $this->assertSame(DonHang::TT_PENDING_VERIFY, $demoOrder->fresh()->TrangThaiThanhToan);
-
-        $pendingOrder = DonHang::create([
-            'MaKH' => $this->customer->MaKH,
-            'NgayDat' => now(),
-            'TongTien' => 130000,
-            'PhiVanChuyen' => 30000,
-            'PhuongThucThanhToan' => 'VIETQR',
-            'TrangThaiThanhToan' => DonHang::TT_PENDING,
-            'DiaChiGiaoHang' => 'Hà Nội',
-            'TrangThai' => DonHang::CHO_DUYET,
-        ]);
-        $this->actingAs($this->adminUser, 'sanctum')
-            ->postJson("/api/admin/orders/{$pendingOrder->MaDH}/confirm-paid")
-            ->assertOk()
-            ->assertJsonPath('data.TrangThaiThanhToan', DonHang::TT_PAID);
-    }
-
-    public function test_customer_payment_report_notifies_admin_without_marking_order_paid()
-    {
-        $order = DonHang::create([
-            'MaKH' => $this->customer->MaKH,
-            'NgayDat' => now(),
-            'TongTien' => 130000,
-            'PhiVanChuyen' => 30000,
-            'PhuongThucThanhToan' => 'VIETQR',
-            'TrangThaiThanhToan' => DonHang::TT_PENDING,
-            'DiaChiGiaoHang' => 'Hà Nội',
-            'TrangThai' => DonHang::CHO_DUYET,
-        ]);
-        $endpoint = "/api/orders/{$order->MaDH}/mark-transferred";
-
-        $first = $this->actingAs($this->customerUser, 'sanctum')->postJson($endpoint);
-        $first->assertOk()
-            ->assertJsonPath('data.TrangThaiThanhToan', DonHang::TT_PENDING_VERIFY);
-        $reportedAt = $first->json('data.payment_reported_at');
-        $this->assertNotEmpty($reportedAt);
-
-        $this->postJson($endpoint)
-            ->assertOk()
-            ->assertJsonPath('data.payment_reported_at', $reportedAt);
-
-        $order->refresh();
-        $this->assertSame(DonHang::TT_PENDING_VERIFY, $order->TrangThaiThanhToan);
-        $this->assertNull($order->paid_at);
-        $this->assertNull($order->payment_ref);
-
-        $list = $this->actingAs($this->adminUser, 'sanctum')
-            ->getJson('/api/admin/orders?payment_status='.DonHang::TT_PENDING_VERIFY);
-        $list->assertOk();
-        $listedOrder = collect($list->json('data'))->firstWhere('MaDH', $order->MaDH);
-        $this->assertNotNull($listedOrder);
-        $this->assertNotEmpty($listedOrder['payment_reported_at']);
-    }
-
-    public function test_unpaid_vietqr_cannot_be_marked_paid_or_delivered_through_status_updates()
-    {
-        $order = DonHang::create([
-            'MaKH' => $this->customer->MaKH,
-            'NgayDat' => now(),
-            'TongTien' => 130000,
-            'PhiVanChuyen' => 30000,
-            'PhuongThucThanhToan' => 'VIETQR',
-            'TrangThaiThanhToan' => DonHang::TT_PENDING,
-            'DiaChiGiaoHang' => 'Hà Nội',
-            'TrangThai' => DonHang::CHO_DUYET,
-        ]);
-
-        $this->actingAs($this->adminUser, 'sanctum')
-            ->putJson("/api/orders/{$order->MaDH}/status", [
-                'TrangThai' => DonHang::DANG_XU_LY,
-                'TrangThaiThanhToan' => DonHang::TT_PAID,
-            ])
-            ->assertStatus(409);
-
-        try {
-            $order->capNhatTrangThai(DonHang::DA_GIAO);
-            $this->fail('An unpaid VietQR order must not become delivered.');
-        } catch (\RuntimeException $exception) {
-            $this->assertStringContainsString('VietQR', $exception->getMessage());
-        }
-
-        $this->assertSame(DonHang::TT_PENDING, $order->fresh()->TrangThaiThanhToan);
-        $this->assertSame(DonHang::CHO_DUYET, $order->fresh()->TrangThai);
+        $response->assertUnprocessable()
+            ->assertJsonPath('success', false);
     }
 
     /**
@@ -344,7 +157,7 @@ class OrderPaymentAndRevenueTest extends TestCase
             'NgayDat' => now(),
             'TongTien' => 210000,
             'PhiVanChuyen' => 0,
-            'PhuongThucThanhToan' => 'VIETQR',
+            'PhuongThucThanhToan' => 'COD',
             'TrangThaiThanhToan' => DonHang::TT_PENDING_VERIFY,
             'DiaChiGiaoHang' => 'Hà Nội',
             'TrangThai' => DonHang::DA_GIAO,
@@ -361,7 +174,7 @@ class OrderPaymentAndRevenueTest extends TestCase
             'NgayDat' => now(),
             'TongTien' => 125000,
             'PhiVanChuyen' => 0,
-            'PhuongThucThanhToan' => 'VIETQR',
+            'PhuongThucThanhToan' => 'COD',
             'TrangThaiThanhToan' => DonHang::TT_PAID,
             'paid_at' => now(),
             'DiaChiGiaoHang' => 'Hà Nội',

@@ -88,7 +88,6 @@
         let checkoutData = null; // { items: [...], total_items, total_amount, isBuyNow }
         let appliedCoupon = null; // { Code, discount_amount, MoTa }
         let availableCoupons = [];
-        let selectedPaymentMethod = 'COD';
 
         function isBuyNowMode() {
             const params = new URLSearchParams(window.location.search);
@@ -172,19 +171,6 @@
             const discount = appliedCoupon ? Number(appliedCoupon.discount_amount) || 0 : 0;
             const totalToPay = Math.max(0, subtotal - discount) + shippingFee;
             return { subtotal, isFreeShip, shippingFee, discount, totalToPay };
-        }
-
-        function selectPaymentMethod(method) {
-            selectedPaymentMethod = method;
-            document.querySelectorAll('.payment-option-card').forEach(el => {
-                el.classList.toggle('selected', el.getAttribute('data-method') === method);
-            });
-            const radio = document.querySelector(`input[name="paymentMethod"][value="${method}"]`);
-            if (radio) radio.checked = true;
-            const qrNote = document.getElementById('vietqrPreviewNote');
-            if (qrNote) {
-                qrNote.classList.toggle('d-none', method !== 'VIETQR');
-            }
         }
 
         async function applyCouponCode(codeOverride = null) {
@@ -330,7 +316,7 @@
                                 </h5>
 
                                 <div class="d-flex flex-column gap-3 mb-4">
-                                    <div class="payment-option-card selected" data-method="COD" onclick="selectPaymentMethod('COD')">
+                                    <div class="payment-option-card selected" data-method="COD">
                                         <div class="form-check m-0">
                                             <input class="form-check-input" type="radio" name="paymentMethod" id="codMethod" value="COD" checked>
                                             <label class="form-check-label fw-bold text-dark" for="codMethod">
@@ -342,20 +328,6 @@
                                         </div>
                                     </div>
 
-                                    <div class="payment-option-card" data-method="VIETQR" onclick="selectPaymentMethod('VIETQR')">
-                                        <div class="form-check m-0">
-                                            <input class="form-check-input" type="radio" name="paymentMethod" id="vietqrMethod" value="VIETQR">
-                                            <label class="form-check-label fw-bold text-dark" for="vietqrMethod">
-                                                <i class="bi bi-qr-code-scan me-1 text-primary"></i> Chuyển khoản Ngân hàng / Quét mã VietQR 24/7
-                                            </label>
-                                            <div class="small text-secondary mt-1">
-                                                Tự động tạo mã QR chuẩn Napas 247 đúng số tiền & mã đơn hàng sau khi xác nhận đặt hàng.
-                                            </div>
-                                        </div>
-                                        <div id="vietqrPreviewNote" class="d-none mt-2 p-2 bg-white rounded-3 border small text-primary">
-                                            <i class="bi bi-info-circle-fill me-1"></i>Sau khi nhấn <strong>Xác Nhận Đặt Hàng</strong>, hệ thống sẽ hiển thị mã VietQR kèm nội dung chuyển khoản tự động của đơn hàng.
-                                        </div>
-                                    </div>
                                 </div>
 
                                 <button type="submit" id="btnPlaceOrder" class="btn btn-warning btn-lg w-100 fw-bold text-dark rounded-pill shadow-sm py-3">
@@ -418,44 +390,6 @@
             document.getElementById('checkoutContent').innerHTML = html;
         }
 
-        function showVietQrSuccessModal(order) {
-            const amount = Math.round(Number(order.TongTien) || 0);
-            const memo = `BOOKSTORE DH${order.MaDH}`;
-            const qrUrl = `https://img.vietqr.io/image/MB-0333666888-compact2.png?amount=${amount}&addInfo=${encodeURIComponent(memo)}&accountName=${encodeURIComponent('NHA SACH BOOKSTORE')}`;
-
-            return Swal.fire({
-                title: `Đặt Hàng Thành Công (#${order.MaDH})`,
-                html: `
-                    <div class="text-center">
-                        <p class="small text-muted mb-2">Quét mã <strong>VietQR</strong> bên dưới bằng bất kỳ ứng dụng Ngân hàng / MoMo nào để thanh toán:</p>
-                        <div class="p-2 border rounded-3 d-inline-block bg-white shadow-xs mb-3">
-                            <img src="${qrUrl}" alt="VietQR" style="max-width: 240px; width: 100%; border-radius: 8px;">
-                        </div>
-                        <div class="bg-light p-3 rounded-3 text-start small border">
-                            <div class="d-flex justify-content-between mb-1"><span>Ngân hàng:</span><strong>MB Bank (Quân Đội)</strong></div>
-                            <div class="d-flex justify-content-between mb-1"><span>Số tài khoản:</span><strong>0333 666 888</strong></div>
-                            <div class="d-flex justify-content-between mb-1"><span>Chủ tài khoản:</span><strong>NHA SACH BOOKSTORE</strong></div>
-                            <div class="d-flex justify-content-between mb-1"><span>Số tiền:</span><strong class="text-danger">${formatMoney(amount)}</strong></div>
-                            <div class="d-flex justify-content-between"><span>Nội dung CK:</span><strong class="text-primary">${memo}</strong></div>
-                        </div>
-                    </div>
-                `,
-                showConfirmButton: true,
-                confirmButtonText: 'Tôi đã chuyển khoản / Xem đơn hàng',
-                confirmButtonColor: '#0d6efd',
-                showLoaderOnConfirm: true,
-                preConfirm: async () => {
-                    try {
-                        return await api.post(`/orders/${order.MaDH}/mark-transferred`, {});
-                    } catch (error) {
-                        Swal.showValidationMessage(error.message || 'Không thể báo chuyển khoản.');
-                        return false;
-                    }
-                },
-                showCloseButton: true
-            });
-        }
-
         async function handlePlaceOrder(e) {
             e.preventDefault();
 
@@ -490,7 +424,7 @@
                 const payload = {
                     DiaChiGiaoHang: `${hoTen} (${phone}) - ${address}`,
                     GhiChuGiaoHang: note,
-                    PhuongThucThanhToan: selectedPaymentMethod,
+                    PhuongThucThanhToan: 'COD',
                     MaGiamGia: appliedCoupon ? appliedCoupon.Code : null
                 };
 
@@ -509,20 +443,15 @@
                         sessionStorage.removeItem('bookstore_buy_now');
                     }
 
-                    if (selectedPaymentMethod === 'VIETQR') {
-                        await showVietQrSuccessModal(res.data);
+                    Swal.fire({
+                        icon: 'success',
+                        title: 'Đặt Hàng Thành Công!',
+                        text: `Mã đơn hàng của bạn: #${res.data.MaDH}. Bookstore sẽ liên hệ và giao sách trong thời gian sớm nhất!`,
+                        confirmButtonText: 'Xem Lịch Sử Đơn Hàng',
+                        confirmButtonColor: '#2563eb'
+                    }).then(() => {
                         window.location.href = '/orders.html';
-                    } else {
-                        Swal.fire({
-                            icon: 'success',
-                            title: 'Đặt Hàng Thành Công!',
-                            text: `Mã đơn hàng của bạn: #${res.data.MaDH}. Bookstore sẽ liên hệ và giao sách trong thời gian sớm nhất!`,
-                            confirmButtonText: 'Xem Lịch Sử Đơn Hàng',
-                            confirmButtonColor: '#2563eb'
-                        }).then(() => {
-                            window.location.href = '/orders.html';
-                        });
-                    }
+                    });
                 }
             } catch (err) {
                 Swal.fire({

@@ -26,8 +26,8 @@ bookPHP/
 │   ├── book-detail.html      # Chi tiết sách, đánh giá 1-5 sao, nhãn Đã mua hàng, Sách liên quan, Mua ngay
 │   ├── wishlist.html         # Tủ sách yêu thích của khách hàng
 │   ├── cart.html             # Giỏ hàng mua sắm
-│   ├── checkout.html         # Đặt hàng COD & Quét mã VietQR động, áp dụng Mã giảm giá (Voucher)
-│   ├── orders.html           # Lịch sử đơn hàng, lọc trạng thái, hủy đơn hoàn kho, mua lại & in hóa đơn
+│   ├── checkout.html         # Đặt hàng COD, áp dụng Mã giảm giá (Voucher)
+│   ├── orders.html           # Lịch sử đơn hàng, yêu cầu hủy đơn đã thanh toán, mua lại & in hóa đơn
 │   ├── login.html            # Đăng nhập, Đăng ký & Google Auth (Firebase)
 │   ├── profile.html          # Hồ sơ khách hàng & Đổi mật khẩu bảo mật
 │   ├── admin/                # Phân hệ Quản trị viên (10 trang bảo vệ quyền Admin)
@@ -37,7 +37,7 @@ bookPHP/
 │   │   ├── booktypes.html    # Quản lý Định dạng & Loại sách (Bìa mềm, Bìa cứng,...)
 │   │   ├── authors.html      # Quản lý Tác giả
 │   │   ├── publishers.html   # Quản lý Nhà xuất bản
-│   │   ├── orders.html       # Quản lý & duyệt đơn, xác nhận TT VietQR, In phiếu giao hàng, Xuất Excel
+│   │   ├── orders.html       # Quản lý đơn COD, duyệt yêu cầu hủy, In phiếu giao hàng, Xuất Excel
 │   │   ├── coupons.html      # Quản lý Mã giảm giá / Voucher khuyến mãi (BOOK2026, WELCOME10,...)
 │   │   ├── customers.html    # Quản lý Hồ sơ & Lịch sử chi tiêu Khách hàng
 │   │   └── comments.html     # Kiểm duyệt bình luận & lọc theo đánh giá sao
@@ -68,11 +68,11 @@ Toàn bộ 11 bảng được thiết kế chuẩn hóa 3NF trong CSDL MySQL `bo
 ## 3. CÁC QUY TẮC NGHIỆP VỤ CỐT LÕI ĐÃ ĐƯỢC HIỆN THỰC
 1. **Kiểm soát Tồn kho (Inventory Flow) & Giao dịch (ACID):**
    - Đặt hàng: Kiểm tra tồn kho từng món. Nếu đủ hàng, tạo đơn và trừ tồn kho ngay lập tức trong `DB::transaction`; xác nhận thanh toán không trừ kho lần nữa.
-   - Hủy đơn: Khi khách hàng hoặc admin hủy đơn ở trạng thái chưa giao, hệ thống **tự động hoàn trả chính xác số lượng sách về lại kho**.
+   - Đơn chưa thanh toán có thể được khách tự hủy trước khi giao. Với đơn đã thanh toán, khách gửi yêu cầu hủy trước khi bắt đầu giao; Admin duyệt/từ chối. Khi duyệt, hệ thống **tự động hoàn trả chính xác số lượng sách và lượt voucher về kho**, khoản đã thu chuyển sang chờ hoàn tiền.
    - Admin xóa món lẻ trong đơn: Hoàn trả số lượng món đó về kho và tự động tính lại tổng tiền.
 2. **Quy tắc Tính Doanh thu Chuẩn:**
    - Dashboard tính các đơn `paid` và `CanHoanTien` (đã nhận tiền nhưng chưa hoàn thực tế); chỉ trừ doanh thu khi Admin cập nhật sang `DaHoanTien`. Đơn `pending` và `pending_verify` không được tính.
-   - COD được ghi nhận là đã thanh toán khi đơn giao thành công; VietQR chỉ được ghi nhận sau khi Admin xác nhận tiền vào tài khoản.
+   - Đơn COD được ghi nhận là đã thanh toán khi giao thành công.
    - Thống kê tự động hiển thị biểu đồ Chart.js 7 ngày và danh sách cảnh báo sắp hết hàng (`SoLuongTon < 10`).
    - Hỗ trợ nút **Xuất Báo Cáo Doanh Thu ra Excel (.xlsx)** đa trang (Tổng quan, 7 ngày, Đơn mới nhất, Cảnh báo hết hàng).
    - Hỗ trợ **Xuất Danh Sách Đơn Hàng ra Excel (.xlsx)** theo bộ lọc tìm kiếm và trạng thái.
@@ -85,9 +85,9 @@ Toàn bộ 11 bảng được thiết kế chuẩn hóa 3NF trong CSDL MySQL `bo
 6. **Xác thực Đăng nhập Google qua Firebase Authentication (Xác thực Token bảo mật):**
    - Hỗ trợ đăng nhập nhanh 1-click bằng tài khoản Google (OAuth 2.0 qua Firebase Auth, xác thực `idToken` trực tiếp qua Google Identity Toolkit).
    - Tự động nhận diện và đồng bộ thông tin khách hàng (Email, Họ tên), cấp Sanctum Token bảo mật cho phiên làm việc.
-7. **Mã Giảm Giá (Voucher / Coupon) & Thanh Toán Chuyển Khoản VietQR 24/7:**
+7. **Mã Giảm Giá (Voucher / Coupon) & Thanh Toán COD:**
    - Hỗ trợ mã giảm giá theo số tiền cố định hoặc theo `%` có trần tối đa và điều kiện đơn tối thiểu (`BOOK2026`, `WELCOME10`, `VIP50K`, `SVIT20`); tự động hoàn trả lượt voucher khi đơn bị hủy.
-   - Hỗ trợ song song thanh toán **COD** và **Quét mã VietQR tự động** đúng số tiền & nội dung đơn hàng, kèm tính năng **In hóa đơn / Phiếu giao hàng** và **Mua lại đơn cũ**.
+   - Đơn hàng mới chỉ hỗ trợ **COD**, kèm tính năng **In hóa đơn / Phiếu giao hàng** và **Mua lại đơn cũ**.
 8. **Đánh Giá 1–5 Sao, Huy Hiệu "Đã Mua Hàng" & Tủ Sách Yêu Thích (Wishlist):**
    - Tính điểm sao trung bình & tổng lượt bán thực tế trên từng đầu sách; tự động gắn nhãn **"Đã mua hàng"** cho nhận xét từ độc giả đã mua cuốn sách đó.
    - Hỗ trợ lưu sách vào **Tủ sách yêu thích** và gợi ý **Sách liên quan cùng thể loại**.
@@ -126,14 +126,12 @@ docker compose up -d --build
 - **Backend REST API:** `http://localhost:8000/api` (healthcheck: `/up`)
 - **MySQL 8.0 (Docker):** cổng host `3308` (tránh xung đột với MySQL local cổng `3306` và container MySQL cũ trên `3307`) — tự động `migrate` và `seed` lần đầu tiên.
 
-### Thanh toán VietQR
-Trạng thái thanh toán được chuẩn hóa thành `pending` (chưa thanh toán), `pending_verify` (khách báo đã chuyển, chờ đối soát) và `paid` (đã xác nhận nhận tiền). Migration cập nhật các đơn cũ; đơn đã báo chuyển khoản được nhận diện qua `payment_reported_at`. Kho được trừ khi tạo đơn, không trừ lại khi xác nhận thanh toán.
+### Thanh toán COD
+Đơn hàng mới chỉ tạo với phương thức `COD`; backend từ chối phương thức thanh toán khác. Trạng thái bắt đầu là `pending` và chuyển sang `paid` khi Admin đánh dấu đơn đã giao. Nếu đơn đã thu tiền bị hủy, trạng thái chuyển sang `CanHoanTien`; doanh thu chỉ giảm khi Admin ghi nhận `DaHoanTien`.
 
-Trong modal QR, khách chọn **Tôi đã chuyển khoản / Xem đơn hàng** để gọi `POST /api/orders/{orderCode}/mark-transferred`. Lời báo chỉ chuyển trạng thái sang `pending_verify`, không xác nhận đã nhận tiền. Admin lọc đơn chờ, đối chiếu đúng số tiền và nội dung `BOOKSTORE DH{orderCode}` trên sao kê, rồi gọi `POST /api/admin/orders/{orderCode}/confirm-paid`; có thể lưu mã giao dịch ngân hàng.
+Các đơn VietQR/Demo cũ được giữ nguyên trong cơ sở dữ liệu để bảo toàn lịch sử, nhưng giao diện và API thanh toán QR/Demo đã gỡ bỏ. Đơn cũ cần giải quyết phải được xử lý ngoài hệ thống; ứng dụng không còn luồng thao tác QR.
 
-Giao diện checkout không hiển thị nút Demo để tránh nhầm giao dịch giả với tiền thật. Dành cho kiểm thử nội bộ, API `POST /api/orders/{orderCode}/mock-pay` vẫn hoạt động khi `APP_ENV=local` hoặc `staging` và chỉ cho chủ đơn VietQR. Production luôn trả 403; không có biến môi trường nào mở chế độ Demo trên production. Giao dịch Demo có mã `MOCK-*`, không phải tiền thật và thao tác lặp lại không tạo giao dịch mới hay trừ kho lần nữa.
-
-Test luồng đối soát trên web: tạo đơn VietQR, bấm **Tôi đã chuyển khoản / Xem đơn hàng**, mở Admin → Đơn hàng, xác nhận đơn hiện `pending_verify`, rồi chỉ sau khi đối chiếu sao kê mới xác nhận đã nhận tiền để thấy `paid`. Nếu cần kiểm thử Demo, gọi endpoint `mock-pay` bằng API client đã xác thực trên môi trường local/staging; Admin sẽ thấy mã `MOCK-*`. Dashboard tính tiền đã nhận chưa hoàn; khoản hoàn chỉ bị trừ khi Admin đánh dấu `DaHoanTien`.
+Test trên web: đăng nhập tài khoản khách (`khachhang1` / `123456`), đặt một đơn COD, rồi vào Lịch sử đơn hàng để theo dõi. Đăng nhập Admin (`admin` / `123456`), chuyển đơn sang **Đã giao** để ghi nhận doanh thu. Với đơn đã thanh toán nhưng chưa giao, khách gửi **Yêu cầu hủy đơn**; Admin duyệt hoặc từ chối. Sau khi hoàn tiền thực tế, Admin cập nhật `DaHoanTien`.
 
 Nếu muốn chia sẻ nhanh link HTTPS miễn phí từ máy local qua **Cloudflare Tunnel** (thay `ngrok`):
 

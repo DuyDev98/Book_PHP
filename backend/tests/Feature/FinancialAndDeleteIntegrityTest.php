@@ -60,14 +60,14 @@ class FinancialAndDeleteIntegrityTest extends TestCase
     public function test_paid_order_blocks_customer_cancel_and_tracks_refund_when_admin_cancels(): void
     {
         $book = Sach::create([
-            'TenSach' => 'Sách VietQR Đã Thanh Toán',
+            'TenSach' => 'Sách Đã Thanh Toán',
             'GiaBan' => 260000,
             'SoLuongTon' => 5,
         ]);
 
         $res = $this->actingAs($this->customer, 'sanctum')->postJson('/api/orders/create', [
             'DiaChiGiaoHang' => '88 Láng Hạ, Hà Nội',
-            'PhuongThucThanhToan' => 'VIETQR',
+            'PhuongThucThanhToan' => 'COD',
             'buy_now' => true,
             'items' => [
                 ['MaSach' => $book->MaSach, 'SoLuong' => 1],
@@ -77,11 +77,10 @@ class FinancialAndDeleteIntegrityTest extends TestCase
         $orderId = $res->json('data.MaDH');
         $this->assertEquals(4, $book->fresh()->SoLuongTon);
 
-        // Admin xác nhận đã nhận tiền chuyển khoản qua endpoint có khóa giao dịch
-        $this->actingAs($this->admin, 'sanctum')
-            ->postJson("/api/admin/orders/{$orderId}/confirm-paid")
-            ->assertStatus(200)
-            ->assertJsonPath('data.TrangThaiThanhToan', DonHang::TT_PAID);
+        $order = DonHang::findOrFail($orderId);
+        $order->TrangThaiThanhToan = DonHang::TT_PAID;
+        $order->paid_at = now();
+        $order->save();
 
         $this->actingAs($this->admin, 'sanctum')->putJson("/api/orders/{$orderId}/status", [
             'TrangThai' => 'Đang xử lý',

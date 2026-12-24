@@ -191,31 +191,34 @@
 
         function getPaymentBadge(order) {
             const method = (order.PhuongThucThanhToan || 'COD').toUpperCase();
+            const methodLabel = method === 'VIETQR' ? 'VietQR (đơn cũ)' : method;
             const payStatus = order.TrangThaiThanhToan || 'pending';
             if (payStatus === 'CanHoanTien') {
-                return `<span class="badge bg-danger-subtle text-danger border rounded-pill px-2 py-1"><i class="bi bi-arrow-counterclockwise me-1"></i>${method} • Chờ hoàn tiền</span>`;
+                return `<span class="badge bg-danger-subtle text-danger border rounded-pill px-2 py-1"><i class="bi bi-arrow-counterclockwise me-1"></i>${methodLabel} • Chờ hoàn tiền</span>`;
             }
             if (payStatus === 'DaHoanTien') {
-                return `<span class="badge bg-info-subtle text-info-emphasis border rounded-pill px-2 py-1"><i class="bi bi-check-circle me-1"></i>${method} • Đã hoàn tiền</span>`;
+                return `<span class="badge bg-info-subtle text-info-emphasis border rounded-pill px-2 py-1"><i class="bi bi-check-circle me-1"></i>${methodLabel} • Đã hoàn tiền</span>`;
             }
             if (payStatus === 'paid') {
-                return `<span class="badge bg-success-subtle text-success border rounded-pill px-2 py-1"><i class="bi bi-check2-all me-1"></i>${method} • Đã thanh toán</span>`;
+                return `<span class="badge bg-success-subtle text-success border rounded-pill px-2 py-1"><i class="bi bi-check2-all me-1"></i>${methodLabel} • Đã thanh toán</span>`;
             }
             if (method === 'VIETQR') {
-                if (payStatus === 'pending_verify') {
-                    return `<span class="badge bg-info-subtle text-info-emphasis border rounded-pill px-2 py-1"><i class="bi bi-bank me-1"></i>VietQR • Chờ cửa hàng xác nhận</span>`;
-                }
-                return `<span class="badge bg-primary-subtle text-primary border rounded-pill px-2 py-1"><i class="bi bi-qr-code me-1"></i>VietQR • Chờ thanh toán</span>`;
+                return `<span class="badge bg-warning-subtle text-warning-emphasis border rounded-pill px-2 py-1"><i class="bi bi-exclamation-circle me-1"></i>VietQR (đơn cũ) • Liên hệ cửa hàng</span>`;
             }
             return `<span class="badge bg-light text-secondary border rounded-pill px-2 py-1"><i class="bi bi-cash me-1"></i>COD • Thanh toán khi nhận</span>`;
         }
 
         function renderOrderCard(order) {
+            const canRequestCancellation = ['ChoDuyet', 'Chờ xác nhận', 'Chờ duyệt', 'Đang xử lý', 'DangXuLy'].includes(order.TrangThai)
+                && order.TrangThaiThanhToan === 'paid'
+                && order.cancellation_request_status !== 'pending';
             const canCancel = ['ChoDuyet', 'Chờ xác nhận', 'Chờ duyệt', 'Đang xử lý', 'DangXuLy'].includes(order.TrangThai)
                 && order.TrangThaiThanhToan !== 'paid';
-            const showQrBtn = (order.PhuongThucThanhToan === 'VIETQR')
-                && !['Đã hủy', 'DaHuy'].includes(order.TrangThai)
-                && !['paid', 'CanHoanTien', 'DaHoanTien'].includes(order.TrangThaiThanhToan);
+            const cancellationRequestInfo = order.cancellation_request_status === 'pending'
+                ? `<div class="alert alert-warning py-2 small"><strong>Yêu cầu hủy đang chờ cửa hàng duyệt</strong>${order.cancellation_requested_at ? `<div>Gửi lúc ${escapeHtml(new Date(order.cancellation_requested_at).toLocaleString('vi-VN'))}</div>` : ''}</div>`
+                : order.cancellation_request_status === 'rejected'
+                    ? `<div class="alert alert-secondary py-2 small"><strong>Yêu cầu hủy trước đó bị từ chối</strong>${order.cancellation_request_admin_note ? `<div>Lý do: ${escapeHtml(order.cancellation_request_admin_note)}</div>` : ''}</div>`
+                    : '';
 
             const items = (order.chi_tiets || []).map(item => {
                 const book = item.sach || {};
@@ -251,6 +254,7 @@
                         </div>
                     </div>
                     <div class="card-body p-4">
+                        ${cancellationRequestInfo}
                         <div class="mb-3">
                             ${items}
                         </div>
@@ -267,11 +271,6 @@
                         </div>
                     </div>
                     <div class="card-footer bg-white border-top d-flex flex-wrap justify-content-end gap-2 p-3">
-                        ${showQrBtn ? `
-                            <button class="btn btn-outline-primary btn-sm rounded-pill px-3 fw-semibold" onclick="showOrderVietQr(${order.MaDH})">
-                                <i class="bi bi-qr-code-scan me-1"></i>Mã QR Chuyển khoản
-                            </button>
-                        ` : ''}
                         <button class="btn btn-outline-secondary btn-sm rounded-pill px-3 fw-semibold" onclick="printOrderInvoice(${order.MaDH})">
                             <i class="bi bi-printer me-1"></i>In hóa đơn
                         </button>
@@ -283,34 +282,14 @@
                                 <i class="bi bi-x-circle me-1"></i>Hủy đơn hàng
                             </button>
                         ` : ''}
+                        ${canRequestCancellation ? `
+                            <button class="btn btn-outline-danger btn-sm rounded-pill px-3 fw-semibold" onclick="requestOrderCancellation(${order.MaDH})">
+                                <i class="bi bi-envelope-exclamation me-1"></i>Yêu cầu hủy đơn
+                            </button>
+                        ` : ''}
                     </div>
                 </div>
             `;
-        }
-
-        function showOrderVietQr(maDH) {
-            const order = allMyOrders.find(o => Number(o.MaDH) === Number(maDH));
-            if (!order) return;
-            const amount = Math.round(Number(order.TongTien) || 0);
-            const memo = `BOOKSTORE DH${order.MaDH}`;
-            const qrUrl = `https://img.vietqr.io/image/MB-0333666888-compact2.png?amount=${amount}&addInfo=${encodeURIComponent(memo)}&accountName=${encodeURIComponent('NHA SACH BOOKSTORE')}`;
-
-            Swal.fire({
-                title: `Thanh toán VietQR Đơn #${order.MaDH}`,
-                html: `
-                    <div class="text-center">
-                        <img src="${qrUrl}" alt="VietQR" style="max-width: 240px; width: 100%; border-radius: 8px;" class="mb-3 border p-2">
-                        <div class="bg-light p-3 rounded-3 text-start small border">
-                            <div class="d-flex justify-content-between mb-1"><span>Ngân hàng:</span><strong>MB Bank</strong></div>
-                            <div class="d-flex justify-content-between mb-1"><span>Số tài khoản:</span><strong>0333 666 888</strong></div>
-                            <div class="d-flex justify-content-between mb-1"><span>Số tiền:</span><strong class="text-danger">${formatMoney(amount)}</strong></div>
-                            <div class="d-flex justify-content-between"><span>Nội dung CK:</span><strong class="text-primary">${memo}</strong></div>
-                        </div>
-                    </div>
-                `,
-                confirmButtonText: 'Đóng',
-                confirmButtonColor: '#2563eb'
-            });
         }
 
         async function reorderItems(maDH) {
@@ -420,6 +399,37 @@
                     }
                 }
             });
+        }
+
+        async function requestOrderCancellation(maDH) {
+            const result = await Swal.fire({
+                title: `Yêu cầu hủy đơn #${maDH}`,
+                text: 'Cửa hàng sẽ xem xét yêu cầu trước khi bắt đầu giao đơn. Nếu được duyệt, khoản đã thanh toán sẽ chuyển sang chờ hoàn tiền.',
+                input: 'textarea',
+                inputLabel: 'Lý do hủy',
+                inputPlaceholder: 'Nhập lý do bạn muốn hủy đơn',
+                inputAttributes: { maxlength: 500 },
+                inputValidator: value => !value || value.trim().length < 5
+                    ? 'Vui lòng nhập lý do (ít nhất 5 ký tự).'
+                    : undefined,
+                icon: 'warning',
+                showCancelButton: true,
+                confirmButtonColor: '#dc2626',
+                confirmButtonText: 'Gửi yêu cầu hủy',
+                cancelButtonText: 'Để sau'
+            });
+
+            if (!result.isConfirmed) return;
+
+            try {
+                const response = await api.post(`/orders/${maDH}/cancel-request`, {
+                    reason: result.value.trim()
+                });
+                Swal.fire('Đã gửi yêu cầu', response.message, 'success');
+                await loadMyOrders();
+            } catch (error) {
+                showToast(error.message, 'error');
+            }
         }
 
         document.addEventListener('DOMContentLoaded', loadMyOrders);
