@@ -274,7 +274,8 @@
                 `;
             }).join('');
 
-            const showRefundOptions = isCancelled || ['CanHoanTien', 'DaHoanTien'].includes(pStatus);
+            const showRefundOptions = isCancelled && ['paid', 'CanHoanTien', 'DaHoanTien'].includes(pStatus);
+            const showLegacyVietQrConfirm = isLegacyTransfer && !isCancelled && ['pending', 'pending_verify'].includes(pStatus);
             let cancellationRequestPanel = '';
             if (o.cancellation_request_status === 'pending') {
                 cancellationRequestPanel = `
@@ -416,8 +417,13 @@
                             ${showRefundOptions ? `
                                 <select id="modalPayStatusSelect" class="form-select">
                                     <option value="${escapeHtml(pStatus)}" selected>${escapeHtml(paymentStatusLabel)}</option>
-                                    ${!['CanHoanTien', 'DaHoanTien'].includes(pStatus) ? '<option value="CanHoanTien">Cần hoàn tiền cho khách</option>' : ''}
+                                    ${pStatus === 'paid' ? '<option value="CanHoanTien">Cần hoàn tiền cho khách</option>' : ''}
                                     ${pStatus !== 'DaHoanTien' ? '<option value="DaHoanTien">Đã hoàn tiền cho khách</option>' : ''}
+                                </select>
+                            ` : showLegacyVietQrConfirm ? `
+                                <select id="modalPayStatusSelect" class="form-select">
+                                    <option value="${escapeHtml(pStatus)}" selected>${escapeHtml(paymentStatusLabel)}</option>
+                                    <option value="paid">Đã xác nhận nhận tiền (thủ công)</option>
                                 </select>
                             ` : `<div class="form-control bg-light">${escapeHtml(paymentStatusLabel)}</div>`}
                         </div>

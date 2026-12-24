@@ -96,13 +96,13 @@
         <main class="admin-content">
             <!-- Stat Cards Row -->
             <div class="row g-4 mb-4">
-                <!-- Doanh thu tháng (Chỉ tính 'Đã giao') -->
+                <!-- Tiền đã nhận, trừ khoản đã hoàn tiền thực tế -->
                 <div class="col-sm-6 col-xl-3">
                     <div class="stat-card">
                         <div>
-                            <small class="text-muted fw-semibold">Doanh thu tháng (Đã giao)</small>
+                            <small class="text-muted fw-semibold">Doanh thu tháng (Đã nhận, chưa hoàn)</small>
                             <h3 class="fw-bold text-dark mt-1 mb-0" id="statMonthlyRevenue">0 đ</h3>
-                            <small class="text-success"><i class="bi bi-check-circle me-1"></i>Doanh thu thực tế</small>
+                            <small class="text-success"><i class="bi bi-check-circle me-1"></i>Loại khoản đã hoàn thực tế</small>
                         </div>
                         <div class="stat-icon green">
                             <i class="bi bi-currency-dollar"></i>
@@ -159,8 +159,8 @@
                 <div class="col-lg-8">
                     <div class="card shadow-sm border-0 rounded-4 p-4 h-100">
                         <div class="d-flex justify-content-between align-items-center mb-4">
-                            <h6 class="fw-bold m-0"><i class="bi bi-graph-up me-2 text-primary"></i>Biểu Đồ Doanh Thu 7 Ngày Gần Nhất</h6>
-                            <span class="badge bg-primary-subtle text-primary">Chỉ tính đơn Đã Giao</span>
+                            <h6 class="fw-bold m-0"><i class="bi bi-graph-up me-2 text-primary"></i>Tiền Đã Nhận 7 Ngày Gần Nhất</h6>
+                            <span class="badge bg-primary-subtle text-primary">Trừ khoản đã hoàn thực tế</span>
                         </div>
                         <div style="position: relative; height: 300px;">
                             <canvas id="revenueChart"></canvas>
@@ -457,8 +457,8 @@
                 ['Thời điểm xuất báo cáo:', new Date().toLocaleString('vi-VN')],
                 [],
                 ['CHỈ SỐ TỔNG QUAN', 'GIÁ TRỊ'],
-                ['Doanh thu tháng này (Đơn đã giao)', d.monthlyRevenue],
-                ['Tổng doanh thu toàn thời gian', d.totalRevenue],
+                ['Doanh thu tháng này (đã nhận, chưa hoàn)', d.monthlyRevenue],
+                ['Tổng doanh thu (đã nhận, chưa hoàn)', d.totalRevenue],
                 ['Tổng số đơn hàng trong tháng', d.monthlyOrderCount],
                 ['Tổng số đầu sách trong kho', d.totalBooks],
                 ['Tổng số khách hàng đăng ký', d.totalCustomers],

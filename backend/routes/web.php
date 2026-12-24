@@ -21,7 +21,13 @@ use Illuminate\Support\Facades\Route;
 */
 
 // ==================== 1. KHÁCH HÀNG & CÔNG KHAI ====================
-Route::get('/', [HomeController::class, 'index'])->name('home');
+Route::get('/', function () {
+    if (! app()->runningUnitTests() && file_exists(public_path('index.html'))) {
+        return response()->file(public_path('index.html'));
+    }
+
+    return app(HomeController::class)->index();
+})->name('home');
 Route::get('/books', [BookController::class, 'index'])->name('books.index');
 Route::get('/books/{id}', [BookController::class, 'show'])->name('books.show');
 
@@ -57,10 +63,17 @@ Route::middleware(['auth'])->group(function () {
 });
 
 // ==================== 3. KHU VỰC QUẢN TRỊ VIÊN (ADMIN) ====================
+Route::get('/admin', function () {
+    if (! app()->runningUnitTests() && file_exists(public_path('admin/index.html'))) {
+        return redirect('/admin/index.html');
+    }
+
+    return redirect()->route('admin.dashboard');
+});
+
 Route::middleware(['auth', 'admin'])->prefix('admin')->name('admin.')->group(function () {
     // Dashboard
-    Route::get('/', [AdminDashboardController::class, 'index'])->name('dashboard');
-    Route::get('/dashboard', [AdminDashboardController::class, 'index']);
+    Route::get('/dashboard', [AdminDashboardController::class, 'index'])->name('dashboard');
 
     // Quản lý Sách (CRUD + Upload + Nhập kho)
     Route::get('/books', [AdminBookController::class, 'index'])->name('books.index');

@@ -192,25 +192,34 @@
         function getPaymentBadge(order) {
             const method = (order.PhuongThucThanhToan || 'COD').toUpperCase();
             const methodLabel = method === 'VIETQR' ? 'VietQR (đơn cũ)' : method;
-            const payStatus = order.TrangThaiThanhToan || 'ChuaThanhToan';
+            const payStatus = order.TrangThaiThanhToan || 'pending';
             if (payStatus === 'CanHoanTien') {
                 return `<span class="badge bg-danger-subtle text-danger border rounded-pill px-2 py-1"><i class="bi bi-arrow-counterclockwise me-1"></i>${methodLabel} • Chờ hoàn tiền</span>`;
             }
             if (payStatus === 'DaHoanTien') {
                 return `<span class="badge bg-info-subtle text-info-emphasis border rounded-pill px-2 py-1"><i class="bi bi-check-circle me-1"></i>${methodLabel} • Đã hoàn tiền</span>`;
             }
-            if (payStatus === 'DaThanhToan' || order.TrangThai === 'Đã giao') {
+            if (payStatus === 'paid') {
                 return `<span class="badge bg-success-subtle text-success border rounded-pill px-2 py-1"><i class="bi bi-check2-all me-1"></i>${methodLabel} • Đã thanh toán</span>`;
             }
             if (method === 'VIETQR') {
-                return '<span class="badge bg-warning-subtle text-warning-emphasis border rounded-pill px-2 py-1">Phương thức chuyển khoản cũ đã ngừng</span>';
+                return `<span class="badge bg-warning-subtle text-warning-emphasis border rounded-pill px-2 py-1"><i class="bi bi-exclamation-circle me-1"></i>VietQR (đơn cũ) • Liên hệ cửa hàng</span>`;
             }
             return `<span class="badge bg-light text-secondary border rounded-pill px-2 py-1"><i class="bi bi-cash me-1"></i>COD • Thanh toán khi nhận</span>`;
         }
 
         function renderOrderCard(order) {
+            const canRequestCancellation = ['ChoDuyet', 'Chờ xác nhận', 'Chờ duyệt', 'Đang xử lý', 'DangXuLy'].includes(order.TrangThai)
+                && order.TrangThaiThanhToan === 'paid'
+                && order.cancellation_request_status !== 'pending';
             const canCancel = ['ChoDuyet', 'Chờ xác nhận', 'Chờ duyệt', 'Đang xử lý', 'DangXuLy'].includes(order.TrangThai)
-                && order.TrangThaiThanhToan !== 'DaThanhToan';
+                && order.TrangThaiThanhToan !== 'paid';
+            const cancellationRequestInfo = order.cancellation_request_status === 'pending'
+                ? `<div class="alert alert-warning py-2 small"><strong>Yêu cầu hủy đang chờ cửa hàng duyệt</strong>${order.cancellation_requested_at ? `<div>Gửi lúc ${escapeHtml(new Date(order.cancellation_requested_at).toLocaleString('vi-VN'))}</div>` : ''}</div>`
+                : order.cancellation_request_status === 'rejected'
+                    ? `<div class="alert alert-secondary py-2 small"><strong>Yêu cầu hủy trước đó bị từ chối</strong>${order.cancellation_request_admin_note ? `<div>Lý do: ${escapeHtml(order.cancellation_request_admin_note)}</div>` : ''}</div>`
+                    : '';
+
             const items = (order.chi_tiets || []).map(item => {
                 const book = item.sach || {};
                 const safeBookTitle = escapeHtml(book.TenSach || 'Cuốn sách');
@@ -245,6 +254,7 @@
                         </div>
                     </div>
                     <div class="card-body p-4">
+                        ${cancellationRequestInfo}
                         <div class="mb-3">
                             ${items}
                         </div>
@@ -270,6 +280,11 @@
                         ${canCancel ? `
                             <button class="btn btn-outline-danger btn-sm rounded-pill px-3 fw-semibold" onclick="cancelOrder(${order.MaDH})">
                                 <i class="bi bi-x-circle me-1"></i>Hủy đơn hàng
+                            </button>
+                        ` : ''}
+                        ${canRequestCancellation ? `
+                            <button class="btn btn-outline-danger btn-sm rounded-pill px-3 fw-semibold" onclick="requestOrderCancellation(${order.MaDH})">
+                                <i class="bi bi-envelope-exclamation me-1"></i>Yêu cầu hủy đơn
                             </button>
                         ` : ''}
                     </div>
@@ -384,6 +399,37 @@
                     }
                 }
             });
+        }
+
+        async function requestOrderCancellation(maDH) {
+            const result = await Swal.fire({
+                title: `Yêu cầu hủy đơn #${maDH}`,
+                text: 'Cửa hàng sẽ xem xét yêu cầu trước khi bắt đầu giao đơn. Nếu được duyệt, khoản đã thanh toán sẽ chuyển sang chờ hoàn tiền.',
+                input: 'textarea',
+                inputLabel: 'Lý do hủy',
+                inputPlaceholder: 'Nhập lý do bạn muốn hủy đơn',
+                inputAttributes: { maxlength: 500 },
+                inputValidator: value => !value || value.trim().length < 5
+                    ? 'Vui lòng nhập lý do (ít nhất 5 ký tự).'
+                    : undefined,
+                icon: 'warning',
+                showCancelButton: true,
+                confirmButtonColor: '#dc2626',
+                confirmButtonText: 'Gửi yêu cầu hủy',
+                cancelButtonText: 'Để sau'
+            });
+
+            if (!result.isConfirmed) return;
+
+            try {
+                const response = await api.post(`/orders/${maDH}/cancel-request`, {
+                    reason: result.value.trim()
+                });
+                Swal.fire('Đã gửi yêu cầu', response.message, 'success');
+                await loadMyOrders();
+            } catch (error) {
+                showToast(error.message, 'error');
+            }
         }
 
         document.addEventListener('DOMContentLoaded', loadMyOrders);

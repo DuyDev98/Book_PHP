@@ -533,7 +533,7 @@ class RealisticFakeDataSeeder extends Seeder
                     'ThongTinGiamGia' => $snapshot,
                     'PhuongThucThanhToan' => $method,
                     'TrangThaiThanhToan' => $payStatus,
-                    'paid_at' => $payStatus === DonHang::TT_PAID ? $orderTime : null,
+                    'paid_at' => in_array($payStatus, [DonHang::TT_PAID, DonHang::TT_CAN_HOAN_TIEN], true) ? $orderTime : null,
                     'payment_reported_at' => $payStatus === DonHang::TT_PENDING_VERIFY ? $orderTime : null,
                     'DiaChiGiaoHang' => "{$kh->HoTen} ({$kh->SDienThoai}) - {$kh->DiaChi}",
                     'GhiChuGiaoHang' => $note,

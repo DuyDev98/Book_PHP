@@ -364,15 +364,22 @@ class DonHang extends Model
                 throw new \RuntimeException('Hãy xử lý yêu cầu hủy của khách trước khi bắt đầu giao đơn.');
             }
 
-            $refundStatuses = [self::TT_CAN_HOAN_TIEN, self::TT_DA_HOAN_TIEN];
             $isAllowedRefundUpdate = $newStatus === self::DA_HUY
-                && in_array($paymentStatus, $refundStatuses, true);
-            if ($paymentStatus !== null && $paymentStatus !== $oldPayment && ! $isAllowedRefundUpdate) {
+                && (
+                    ($paymentStatus === self::TT_CAN_HOAN_TIEN && $oldPayment === self::TT_PAID)
+                    || ($paymentStatus === self::TT_DA_HOAN_TIEN && in_array($oldPayment, [self::TT_PAID, self::TT_CAN_HOAN_TIEN], true))
+                );
+            $isAllowedLegacyVietQrConfirm = $order->PhuongThucThanhToan === 'VIETQR'
+                && $newStatus !== self::DA_HUY
+                && $paymentStatus === self::TT_PAID
+                && in_array($oldPayment, [self::TT_PENDING, self::TT_PENDING_VERIFY], true);
+            if ($paymentStatus !== null && $paymentStatus !== $oldPayment && ! $isAllowedRefundUpdate && ! $isAllowedLegacyVietQrConfirm) {
                 throw new \RuntimeException('Dùng luồng xác nhận hoặc hoàn tiền tương ứng để thay đổi trạng thái thanh toán.');
             }
             if ($order->PhuongThucThanhToan === 'VIETQR'
                 && $newStatus === self::DA_GIAO
-                && $oldPayment !== self::TT_PAID) {
+                && $oldPayment !== self::TT_PAID
+                && ! $isAllowedLegacyVietQrConfirm) {
                 throw new \RuntimeException('Cần xác nhận đã nhận tiền VietQR trước khi hoàn tất giao hàng.');
             }
 
@@ -416,7 +423,7 @@ class DonHang extends Model
                 $paymentStatus,
                 $order->payment_ref
             );
-            if ($order->TrangThaiThanhToan === self::TT_PAID && ! $order->paid_at) {
+            if (in_array($order->TrangThaiThanhToan, self::TRANG_THAI_TINH_DOANH_THU, true) && ! $order->paid_at) {
                 $order->paid_at = now();
             }
             $order->save();

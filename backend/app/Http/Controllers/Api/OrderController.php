@@ -471,10 +471,16 @@ class OrderController extends Controller
         $oldPayment = $order->TrangThaiThanhToan;
         $newStatus = DonHang::chuanHoaTrangThai($rawStatus);
 
-        $refundStatuses = [DonHang::TT_CAN_HOAN_TIEN, DonHang::TT_DA_HOAN_TIEN];
         $isAllowedRefundUpdate = $newStatus === DonHang::DA_HUY
-            && in_array($paymentStatus, $refundStatuses, true);
-        if ($paymentStatus !== null && $paymentStatus !== $oldPayment && ! $isAllowedRefundUpdate) {
+            && (
+                ($paymentStatus === DonHang::TT_CAN_HOAN_TIEN && $oldPayment === DonHang::TT_PAID)
+                || ($paymentStatus === DonHang::TT_DA_HOAN_TIEN && in_array($oldPayment, [DonHang::TT_PAID, DonHang::TT_CAN_HOAN_TIEN], true))
+            );
+        $isAllowedLegacyVietQrConfirm = $order->PhuongThucThanhToan === 'VIETQR'
+            && $newStatus !== DonHang::DA_HUY
+            && $paymentStatus === DonHang::TT_PAID
+            && in_array($oldPayment, [DonHang::TT_PENDING, DonHang::TT_PENDING_VERIFY], true);
+        if ($paymentStatus !== null && $paymentStatus !== $oldPayment && ! $isAllowedRefundUpdate && ! $isAllowedLegacyVietQrConfirm) {
             return response()->json([
                 'success' => false,
                 'message' => 'Dùng luồng xác nhận hoặc hoàn tiền tương ứng để thay đổi trạng thái thanh toán.',
@@ -483,7 +489,8 @@ class OrderController extends Controller
 
         if ($order->PhuongThucThanhToan === 'VIETQR'
             && $newStatus === DonHang::DA_GIAO
-            && $oldPayment !== DonHang::TT_PAID) {
+            && $oldPayment !== DonHang::TT_PAID
+            && ! $isAllowedLegacyVietQrConfirm) {
             return response()->json([
                 'success' => false,
                 'message' => 'Cần xác nhận đã nhận tiền VietQR trước khi hoàn tất giao hàng.',

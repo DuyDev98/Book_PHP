@@ -264,4 +264,76 @@ class FinancialAndDeleteIntegrityTest extends TestCase
         $this->actingAs($this->admin, 'sanctum')->deleteJson("/api/nhaxuatban/{$publisher->MaNXB}")->assertStatus(200);
         $this->actingAs($this->admin, 'sanctum')->deleteJson("/api/loaisach/{$bookType->MaLoaiSach}")->assertStatus(200);
     }
+
+    /**
+     * 6. Chặn đặt trạng thái hoàn tiền (CanHoanTien / DaHoanTien) cho đơn hủy chưa từng thu tiền (tránh cộng ảo doanh thu)
+     */
+    public function test_unpaid_cancelled_order_cannot_be_marked_refund_due_or_refunded(): void
+    {
+        $order = DonHang::create([
+            'MaKH' => $this->customer->khachHang->MaKH,
+            'NgayDat' => now(),
+            'TongTien' => 500000,
+            'PhiVanChuyen' => 0,
+            'PhuongThucThanhToan' => 'COD',
+            'TrangThaiThanhToan' => DonHang::TT_PENDING,
+            'DiaChiGiaoHang' => 'Hà Nội',
+            'TrangThai' => DonHang::DA_HUY,
+        ]);
+
+        $this->actingAs($this->admin, 'sanctum')
+            ->putJson("/api/orders/{$order->MaDH}/status", [
+                'TrangThai' => DonHang::DA_HUY,
+                'TrangThaiThanhToan' => DonHang::TT_CAN_HOAN_TIEN,
+            ])
+            ->assertStatus(409);
+
+        $this->actingAs($this->admin, 'sanctum')
+            ->putJson("/api/orders/{$order->MaDH}/status", [
+                'TrangThai' => DonHang::DA_HUY,
+                'TrangThaiThanhToan' => DonHang::TT_DA_HOAN_TIEN,
+            ])
+            ->assertStatus(409);
+
+        $this->assertSame(DonHang::TT_PENDING, $order->fresh()->TrangThaiThanhToan);
+        $this->assertNull($order->fresh()->paid_at);
+    }
+
+    /**
+     * 7. Đơn VietQR cũ (pending) có thể được Admin xác nhận thủ công sang paid rồi hoàn tất giao hàng
+     */
+    public function test_legacy_vietqr_order_can_be_manually_confirmed_paid_and_delivered(): void
+    {
+        $order = DonHang::create([
+            'MaKH' => $this->customer->khachHang->MaKH,
+            'NgayDat' => now(),
+            'TongTien' => 230000,
+            'PhiVanChuyen' => 30000,
+            'PhuongThucThanhToan' => 'VIETQR',
+            'TrangThaiThanhToan' => DonHang::TT_PENDING,
+            'DiaChiGiaoHang' => 'Hà Nội',
+            'TrangThai' => DonHang::DANG_GIAO,
+        ]);
+
+        // Chưa xác nhận tiền -> không cho hoàn tất giao
+        $this->actingAs($this->admin, 'sanctum')
+            ->putJson("/api/orders/{$order->MaDH}/status", ['TrangThai' => DonHang::DA_GIAO])
+            ->assertStatus(409);
+
+        // Admin xác nhận đã nhận tiền thủ công -> gán paid & paid_at
+        $this->actingAs($this->admin, 'sanctum')
+            ->putJson("/api/orders/{$order->MaDH}/status", [
+                'TrangThai' => DonHang::DANG_GIAO,
+                'TrangThaiThanhToan' => DonHang::TT_PAID,
+            ])
+            ->assertOk()
+            ->assertJsonPath('data.TrangThaiThanhToan', DonHang::TT_PAID);
+
+        $this->assertNotNull($order->fresh()->paid_at);
+
+        // Sau đó hoàn tất giao hàng thành công
+        $this->actingAs($this->admin, 'sanctum')
+            ->putJson("/api/orders/{$order->MaDH}/status", ['TrangThai' => DonHang::DA_GIAO])
+            ->assertOk();
+    }
 }
