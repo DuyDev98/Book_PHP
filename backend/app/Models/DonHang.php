@@ -366,7 +366,7 @@ class DonHang extends Model
         }
 
         if ($from === self::DA_HUY) {
-            return $to === self::CHO_DUYET; // Chỉ cho phép khôi phục về Chờ duyệt (khóa không cho khôi phục về Đang xử lý / Đang giao / Đã giao)
+            return false; // Đơn đã hủy là trạng thái cuối, khóa cứng không cho khôi phục sang trạng thái khác
         }
 
         return false;
@@ -393,6 +393,9 @@ class DonHang extends Model
 
             if ($oldStatus === self::DA_GIAO && $newStatus !== self::DA_GIAO) {
                 throw new \RuntimeException('Đơn hàng đã giao thành công đã được khóa, không thể thay đổi trạng thái.');
+            }
+            if ($oldStatus === self::DA_HUY && $newStatus !== self::DA_HUY) {
+                throw new \RuntimeException('Đơn hàng đã hủy là trạng thái cuối, không thể chuyển sang trạng thái khác.');
             }
             if ($oldStatus !== $newStatus && ! self::chuyenTrangThaiHopLe($oldStatus, $newStatus)) {
                 throw new \RuntimeException("Không thể chuyển đơn hàng từ '{$oldStatus}' sang '{$newStatus}'.");
@@ -425,43 +428,6 @@ class DonHang extends Model
             // 1. Hủy: hoàn kho & voucher
             if ($newStatus === self::DA_HUY && $oldStatus !== self::DA_HUY) {
                 $order->hoanKhoVaVoucher();
-            }
-
-            // 2. Khôi phục từ Đã hủy về Chờ duyệt: kiểm tra & trừ lại tồn kho + voucher (chống âm kho / vượt lượt dùng)
-            if ($oldStatus === self::DA_HUY && $newStatus !== self::DA_HUY) {
-                if (! $order->laCod() && $oldPayment === self::TT_DA_HOAN_TIEN) {
-                    throw new \RuntimeException('Đơn hàng đã hoàn tiền cho khách, không thể khôi phục. Vui lòng tạo đơn mới.');
-                }
-
-                foreach ($order->chiTiets()->get() as $ct) {
-                    $sach = Sach::where('MaSach', $ct->MaSach)->lockForUpdate()->first();
-                    if (! $sach || $sach->SoLuongTon < $ct->SoLuong) {
-                        $tenSach = $sach ? $sach->TenSach : "ID #{$ct->MaSach}";
-                        $tonHienTai = $sach ? $sach->SoLuongTon : 0;
-                        throw new \RuntimeException("Không thể khôi phục đơn hàng: Sách '{$tenSach}' không đủ tồn kho (Cần {$ct->SoLuong}, kho còn {$tonHienTai}).");
-                    }
-                    $sach->decrement('SoLuongTon', $ct->SoLuong);
-                }
-
-                if (! empty($order->MaGiamGia)) {
-                    $coupon = MaGiamGia::where('Code', $order->MaGiamGia)->lockForUpdate()->first();
-                    if ($coupon) {
-                        if ($coupon->SoLuong > 0 && $coupon->DaSuDung >= $coupon->SoLuong) {
-                            throw new \RuntimeException("Không thể khôi phục đơn hàng: Mã giảm giá '{$order->MaGiamGia}' đã hết lượt sử dụng.");
-                        }
-                        if ($coupon->GioiHanMoiKhach !== null && $coupon->GioiHanMoiKhach > 0) {
-                            $usedByCustomer = self::where('MaKH', $order->MaKH)
-                                ->where('MaGiamGia', $coupon->Code)
-                                ->where('MaDH', '!=', $order->MaDH)
-                                ->whereNotIn('TrangThai', [self::DA_HUY, 'DaHuy'])
-                                ->count();
-                            if ($usedByCustomer >= $coupon->GioiHanMoiKhach) {
-                                throw new \RuntimeException("Không thể khôi phục đơn hàng: Khách đã dùng hết lượt mã giảm giá '{$order->MaGiamGia}'.");
-                            }
-                        }
-                        $coupon->increment('DaSuDung', 1);
-                    }
-                }
             }
 
             $order->TrangThai = $newStatus;

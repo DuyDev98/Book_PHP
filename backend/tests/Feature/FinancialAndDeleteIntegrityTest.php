@@ -144,45 +144,50 @@ class FinancialAndDeleteIntegrityTest extends TestCase
         $this->actingAs($this->customer, 'sanctum')->putJson("/api/orders/{$orderId}/cancel")->assertStatus(400);
         $this->assertEquals(10, $book->fresh()->SoLuongTon);
 
-        // Khóa không cho khôi phục từ Đã hủy về Đang xử lý, Đang giao hoặc Đã giao
-        foreach ([DonHang::DANG_XU_LY, DonHang::DANG_GIAO, DonHang::DA_GIAO] as $blockedRestoreStatus) {
+        // Đã hủy là trạng thái cuối: khóa cứng không cho chuyển sang ChoDuyet, Đang xử lý, Đang giao hoặc Đã giao
+        foreach ([DonHang::CHO_DUYET, DonHang::DANG_XU_LY, DonHang::DANG_GIAO, DonHang::DA_GIAO] as $blockedRestoreStatus) {
             $this->actingAs($this->admin, 'sanctum')->putJson("/api/orders/{$orderId}/status", [
                 'TrangThai' => $blockedRestoreStatus,
             ])->assertStatus(400);
         }
+        $this->actingAs($this->admin)
+            ->post(route('admin.orders.status', $orderId), ['trang_thai' => DonHang::CHO_DUYET])
+            ->assertSessionHas('error');
         $this->assertEquals(10, $book->fresh()->SoLuongTon);
+        $this->assertSame(DonHang::DA_HUY, DonHang::findOrFail($orderId)->TrangThai);
 
-        // Chỉ được khôi phục về ChoDuyet (tự động kiểm tra và trừ lại tồn kho) -> sau đó giao hàng bình thường
-        $this->actingAs($this->admin, 'sanctum')->putJson("/api/orders/{$orderId}/status", [
-            'TrangThai' => DonHang::CHO_DUYET,
-        ])->assertStatus(200);
-        $this->assertEquals(8, $book->fresh()->SoLuongTon);
-
-        $this->actingAs($this->admin, 'sanctum')->putJson("/api/orders/{$orderId}/status", [
+        // Tạo đơn mới giao thành công -> kiểm tra khóa cứng trạng thái Đã giao
+        $res2 = $this->actingAs($this->customer, 'sanctum')->postJson('/api/orders/create', [
+            'DiaChiGiaoHang' => 'Hà Nội',
+            'buy_now' => true,
+            'items' => [['MaSach' => $book->MaSach, 'SoLuong' => 2]],
+        ]);
+        $orderId2 = $res2->json('data.MaDH');
+        $this->actingAs($this->admin, 'sanctum')->putJson("/api/orders/{$orderId2}/status", [
             'TrangThai' => 'Đang giao',
         ])->assertStatus(200);
-        $this->actingAs($this->admin, 'sanctum')->putJson("/api/orders/{$orderId}/status", [
+        $this->actingAs($this->admin, 'sanctum')->putJson("/api/orders/{$orderId2}/status", [
             'TrangThai' => 'Đã giao',
         ])->assertStatus(200);
 
         // Từ Đã giao bị khóa cố định: không được đổi sang bất kỳ trạng thái nào (kể cả ChoDuyet hay Đã hủy)
         foreach ([DonHang::CHO_DUYET, DonHang::DANG_XU_LY, DonHang::DANG_GIAO, DonHang::DA_HUY] as $targetStatus) {
-            $this->actingAs($this->admin, 'sanctum')->putJson("/api/orders/{$orderId}/status", [
+            $this->actingAs($this->admin, 'sanctum')->putJson("/api/orders/{$orderId2}/status", [
                 'TrangThai' => $targetStatus,
             ])->assertStatus(400);
         }
 
         $this->actingAs($this->admin, 'sanctum')
-            ->putJson("/api/orders/{$orderId}/cancel")
+            ->putJson("/api/orders/{$orderId2}/cancel")
             ->assertStatus(400);
 
-        $this->assertSame(DonHang::DA_GIAO, DonHang::findOrFail($orderId)->TrangThai);
+        $this->assertSame(DonHang::DA_GIAO, DonHang::findOrFail($orderId2)->TrangThai);
     }
 
-    public function test_restoring_cancelled_order_to_pending_checks_and_re_deducts_voucher_usage(): void
+    public function test_cancelled_order_is_locked_as_final_and_keeps_voucher_and_stock_restored(): void
     {
         $coupon = MaGiamGia::create([
-            'Code' => 'RESTORE1SLOT',
+            'Code' => 'FINALCANCEL1',
             'MoTa' => 'Voucher 1 lượt dùng',
             'LoaiGiam' => 'fixed',
             'GiaTriGiam' => 20000,
@@ -194,14 +199,14 @@ class FinancialAndDeleteIntegrityTest extends TestCase
         ]);
 
         $book = Sach::create([
-            'TenSach' => 'Sách Khôi Phục Voucher',
+            'TenSach' => 'Sách Đã Hủy Là Trạng Thái Cuối',
             'GiaBan' => 150000,
             'SoLuongTon' => 5,
         ]);
 
         $res = $this->actingAs($this->customer, 'sanctum')->postJson('/api/orders/create', [
             'DiaChiGiaoHang' => 'Hà Nội',
-            'MaGiamGia' => 'RESTORE1SLOT',
+            'MaGiamGia' => 'FINALCANCEL1',
             'buy_now' => true,
             'items' => [['MaSach' => $book->MaSach, 'SoLuong' => 1]],
         ]);
@@ -214,21 +219,16 @@ class FinancialAndDeleteIntegrityTest extends TestCase
         $this->assertSame(0, $coupon->fresh()->DaSuDung);
         $this->assertSame(5, $book->fresh()->SoLuongTon);
 
-        // Giả lập voucher đã bị dùng hết trong lúc đơn đang hủy -> không cho khôi phục
-        $coupon->update(['DaSuDung' => 1]);
-        $this->actingAs($this->admin, 'sanctum')->putJson("/api/orders/{$orderId}/status", [
-            'TrangThai' => DonHang::CHO_DUYET,
-        ])->assertStatus(400);
-        $this->assertSame(DonHang::DA_HUY, DonHang::findOrFail($orderId)->TrangThai);
-        $this->assertSame(5, $book->fresh()->SoLuongTon);
+        // Không cho phép chuyển từ Đã hủy sang bất kỳ trạng thái hoạt động nào
+        foreach ([DonHang::CHO_DUYET, DonHang::DANG_XU_LY, DonHang::DANG_GIAO, DonHang::DA_GIAO] as $target) {
+            $this->actingAs($this->admin, 'sanctum')->putJson("/api/orders/{$orderId}/status", [
+                'TrangThai' => $target,
+            ])->assertStatus(400);
+        }
 
-        // Khi còn lượt -> khôi phục về ChoDuyet thành công, trừ kho về 4 & cộng lại DaSuDung = 1
-        $coupon->update(['DaSuDung' => 0]);
-        $this->actingAs($this->admin, 'sanctum')->putJson("/api/orders/{$orderId}/status", [
-            'TrangThai' => DonHang::CHO_DUYET,
-        ])->assertStatus(200);
-        $this->assertSame(1, $coupon->fresh()->DaSuDung);
-        $this->assertSame(4, $book->fresh()->SoLuongTon);
+        $this->assertSame(DonHang::DA_HUY, DonHang::findOrFail($orderId)->TrangThai);
+        $this->assertSame(0, $coupon->fresh()->DaSuDung);
+        $this->assertSame(5, $book->fresh()->SoLuongTon);
     }
 
     /**

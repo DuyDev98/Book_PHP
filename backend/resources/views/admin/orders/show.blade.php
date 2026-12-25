@@ -17,44 +17,28 @@
             @php
                 $isDelivered = in_array($donHang->TrangThai, ['Đã giao', 'DaGiao']);
                 $isCancelled = in_array($donHang->TrangThai, ['Đã hủy', 'DaHuy']);
-                $isRefundedNonCod = ! $donHang->laCod() && $donHang->TrangThaiThanhToan === 'DaHoanTien';
             @endphp
             <!-- Form cập nhật trạng thái đơn hàng -->
-            @if($isDelivered)
+            @if($isDelivered || $isCancelled)
                 <div class="d-flex align-items-center gap-2">
                     <label class="small text-muted text-nowrap fw-semibold">Trạng thái:</label>
-                    <select class="form-select form-select-sm" style="width: 170px;" disabled>
-                        <option selected>Đã giao thành công</option>
+                    <select class="form-select form-select-sm" style="width: 190px;" disabled>
+                        <option selected>{{ $isDelivered ? 'Đã giao thành công' : 'Đã hủy (Trạng thái cuối)' }}</option>
                     </select>
-                    <span class="badge bg-success-subtle text-success border border-success-subtle px-3 py-2 rounded-pill">
+                    <button type="button" class="btn btn-secondary btn-sm px-3 rounded-pill" disabled>
                         <i class="fa-solid fa-lock me-1"></i>Đã khóa
-                    </span>
-                </div>
-            @elseif($isCancelled && $isRefundedNonCod)
-                <div class="d-flex align-items-center gap-2">
-                    <label class="small text-muted text-nowrap fw-semibold">Trạng thái:</label>
-                    <select class="form-select form-select-sm" style="width: 170px;" disabled>
-                        <option selected>Đã hủy</option>
-                    </select>
-                    <span class="badge bg-secondary-subtle text-secondary border px-3 py-2 rounded-pill">
-                        <i class="fa-solid fa-lock me-1"></i>Đã hoàn tiền
-                    </span>
+                    </button>
                 </div>
             @else
                 <form action="{{ route('admin.orders.status', $donHang->MaDH) }}" method="POST" class="d-flex align-items-center gap-2">
                     @csrf
                     <label class="small text-muted text-nowrap fw-semibold">Trạng thái:</label>
                     <select name="trang_thai" class="form-select form-select-sm" style="width: 190px;">
-                        @if($isCancelled)
-                            <option value="Đã hủy" selected>Đã hủy (Hoàn kho)</option>
-                            <option value="ChoDuyet">Khôi phục về Chờ duyệt</option>
-                        @else
-                            <option value="ChoDuyet" {{ in_array($donHang->TrangThai, ['ChoDuyet', 'Chờ duyệt', 'Chờ xác nhận']) ? 'selected' : '' }}>Chờ duyệt</option>
-                            <option value="Đang xử lý" {{ in_array($donHang->TrangThai, ['Đang xử lý', 'DangXuLy']) ? 'selected' : '' }}>Đang xử lý</option>
-                            <option value="Đang giao" {{ in_array($donHang->TrangThai, ['Đang giao', 'DangGiao']) ? 'selected' : '' }}>Đang giao hàng</option>
-                            <option value="Đã giao" {{ $isDelivered ? 'selected' : '' }}>Đã giao thành công</option>
-                            <option value="Đã hủy">Đã hủy (Hoàn kho)</option>
-                        @endif
+                        <option value="ChoDuyet" {{ in_array($donHang->TrangThai, ['ChoDuyet', 'Chờ duyệt', 'Chờ xác nhận']) ? 'selected' : '' }}>Chờ duyệt</option>
+                        <option value="Đang xử lý" {{ in_array($donHang->TrangThai, ['Đang xử lý', 'DangXuLy']) ? 'selected' : '' }}>Đang xử lý</option>
+                        <option value="Đang giao" {{ in_array($donHang->TrangThai, ['Đang giao', 'DangGiao']) ? 'selected' : '' }}>Đang giao hàng</option>
+                        <option value="Đã giao">Đã giao thành công</option>
+                        <option value="Đã hủy">Đã hủy (Hoàn kho)</option>
                     </select>
                     <button type="submit" class="btn btn-primary btn-sm px-3 rounded-pill">
                         Lưu

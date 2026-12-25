@@ -471,6 +471,20 @@ class OrderController extends Controller
         $oldPayment = $order->TrangThaiThanhToan;
         $newStatus = DonHang::chuanHoaTrangThai($rawStatus);
 
+        if ($order->laDaGiao() && $newStatus !== DonHang::DA_GIAO) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Đơn hàng đã giao thành công đã được khóa, không thể thay đổi trạng thái.',
+            ], 400);
+        }
+
+        if ($order->laDaHuy() && $newStatus !== DonHang::DA_HUY) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Đơn hàng đã hủy là trạng thái cuối, không thể chuyển sang trạng thái khác.',
+            ], 400);
+        }
+
         $isAllowedRefundUpdate = ! $order->laCod()
             && $newStatus === DonHang::DA_HUY
             && (

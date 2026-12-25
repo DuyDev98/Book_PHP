@@ -52,12 +52,21 @@ class OrderController extends Controller
     {
         $rawStatus = $request->input('trang_thai', $request->input('TrangThai'));
         $paymentStatus = $request->input('trang_thai_thanh_toan', $request->input('TrangThaiThanhToan'));
+        $newStatus = DonHang::chuanHoaTrangThai($rawStatus);
 
-        if (DonHang::chuanHoaTrangThai($rawStatus) === null) {
+        if ($newStatus === null) {
             return back()->with('error', 'Trạng thái đơn hàng không hợp lệ.');
         }
 
         $donHang = DonHang::findOrFail($id);
+        if ($donHang->laDaGiao() && $newStatus !== DonHang::DA_GIAO) {
+            return back()->with('error', 'Đơn hàng đã giao thành công đã được khóa, không thể thay đổi trạng thái.');
+        }
+
+        if ($donHang->laDaHuy() && $newStatus !== DonHang::DA_HUY) {
+            return back()->with('error', 'Đơn hàng đã hủy là trạng thái cuối, không thể chuyển sang trạng thái khác.');
+        }
+
         $oldStatus = $donHang->TrangThai;
         $oldPayment = $donHang->TrangThaiThanhToan;
 

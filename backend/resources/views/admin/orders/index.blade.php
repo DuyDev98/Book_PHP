@@ -74,40 +74,25 @@
                                 @php
                                     $isDeliveredRow = in_array($o->TrangThai, ['Đã giao', 'DaGiao']);
                                     $isCancelledRow = in_array($o->TrangThai, ['Đã hủy', 'DaHuy']);
-                                    $isRefundedNonCod = ! $o->laCod() && $o->TrangThaiThanhToan === 'DaHoanTien';
                                 @endphp
-                                @if($isDeliveredRow)
+                                @if($isDeliveredRow || $isCancelledRow)
                                     <div class="d-flex align-items-center gap-1">
                                         <select class="form-select form-select-sm" style="width: 140px;" disabled>
-                                            <option selected>Đã giao</option>
+                                            <option selected>{{ $isDeliveredRow ? 'Đã giao' : 'Đã hủy' }}</option>
                                         </select>
-                                        <span class="badge bg-success-subtle text-success border border-success-subtle py-1 px-2" title="Đã khóa trạng thái">
+                                        <button type="button" class="btn btn-outline-secondary btn-sm py-1 px-2" disabled title="Đã khóa trạng thái">
                                             <i class="fa-solid fa-lock"></i>
-                                        </span>
-                                    </div>
-                                @elseif($isCancelledRow && $isRefundedNonCod)
-                                    <div class="d-flex align-items-center gap-1">
-                                        <select class="form-select form-select-sm" style="width: 140px;" disabled>
-                                            <option selected>Đã hủy</option>
-                                        </select>
-                                        <span class="badge bg-secondary-subtle text-secondary border py-1 px-2" title="Đã hoàn tiền, không thể khôi phục">
-                                            <i class="fa-solid fa-lock"></i>
-                                        </span>
+                                        </button>
                                     </div>
                                 @else
                                     <form action="{{ route('admin.orders.status', $o->MaDH) }}" method="POST" class="d-flex align-items-center gap-1">
                                         @csrf
                                         <select name="trang_thai" class="form-select form-select-sm" style="width: 140px;">
-                                            @if($isCancelledRow)
-                                                <option value="Đã hủy" selected>Đã hủy</option>
-                                                <option value="ChoDuyet">Khôi phục Chờ duyệt</option>
-                                            @else
-                                                <option value="ChoDuyet" {{ in_array($o->TrangThai, ['ChoDuyet', 'Chờ duyệt', 'Chờ xác nhận']) ? 'selected' : '' }}>Chờ duyệt</option>
-                                                <option value="Đang xử lý" {{ in_array($o->TrangThai, ['Đang xử lý', 'DangXuLy']) ? 'selected' : '' }}>Đang xử lý</option>
-                                                <option value="Đang giao" {{ in_array($o->TrangThai, ['Đang giao', 'DangGiao']) ? 'selected' : '' }}>Đang giao</option>
-                                                <option value="Đã giao" {{ $isDeliveredRow ? 'selected' : '' }}>Đã giao</option>
-                                                <option value="Đã hủy">Đã hủy</option>
-                                            @endif
+                                            <option value="ChoDuyet" {{ in_array($o->TrangThai, ['ChoDuyet', 'Chờ duyệt', 'Chờ xác nhận']) ? 'selected' : '' }}>Chờ duyệt</option>
+                                            <option value="Đang xử lý" {{ in_array($o->TrangThai, ['Đang xử lý', 'DangXuLy']) ? 'selected' : '' }}>Đang xử lý</option>
+                                            <option value="Đang giao" {{ in_array($o->TrangThai, ['Đang giao', 'DangGiao']) ? 'selected' : '' }}>Đang giao</option>
+                                            <option value="Đã giao">Đã giao</option>
+                                            <option value="Đã hủy">Đã hủy</option>
                                         </select>
                                         <button type="submit" class="btn btn-outline-success btn-sm py-1 px-2" title="Cập nhật">
                                             <i class="fa-solid fa-check"></i>
