@@ -68,6 +68,9 @@ Route::middleware(['auth', 'admin'])->prefix('admin')->name('admin.')->group(fun
     Route::get('/books/create', [AdminBookController::class, 'create'])->name('books.create');
     Route::post('/books', [AdminBookController::class, 'store'])->name('books.store');
     Route::get('/books/{id}/edit', [AdminBookController::class, 'edit'])->name('books.edit');
+    Route::get('/books/{id}/google-books', [AdminBookController::class, 'searchGoogleBooks'])
+        ->middleware('throttle:20,1')
+        ->name('books.googleBooks');
     Route::put('/books/{id}', [AdminBookController::class, 'update'])->name('books.update');
     Route::delete('/books/{id}', [AdminBookController::class, 'destroy'])->name('books.destroy');
     Route::post('/books/{id}/restock', [AdminBookController::class, 'restock'])->name('books.restock');

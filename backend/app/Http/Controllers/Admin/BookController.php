@@ -9,7 +9,9 @@ use App\Models\LoaiSach;
 use App\Models\NhaXuatBan;
 use App\Models\Sach;
 use App\Models\TacGia;
+use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Str;
 
 class BookController extends Controller
@@ -127,6 +129,136 @@ class BookController extends Controller
         $types = LoaiSach::all();
 
         return view('admin.books.edit', compact('book', 'categories', 'authors', 'publishers', 'types'));
+    }
+
+    public function searchGoogleBooks(Request $request, $id)
+    {
+        $validated = $request->validate([
+            'q' => 'required|string|min:2|max:200',
+            'author' => 'nullable|string|max:150',
+        ]);
+        $book = Sach::with('tacGia')->findOrFail($id);
+        $apiKey = trim((string) config('services.google_books.key'));
+
+        if ($apiKey === '') {
+            return response()->json([
+                'message' => 'Chưa cấu hình GOOGLE_BOOKS_API_KEY trên máy chủ.',
+            ], 503);
+        }
+
+        $query = 'intitle:' . $this->googleBooksQueryTerm($validated['q']);
+        $author = array_key_exists('author', $validated)
+            ? trim((string) $validated['author'])
+            : trim((string) $book->tacGia?->TenTG);
+        if ($author !== '') {
+            $query .= ' inauthor:' . $this->googleBooksQueryTerm($author);
+        }
+
+        try {
+            $response = Http::acceptJson()
+                ->timeout(10)
+                ->get('https://www.googleapis.com/books/v1/volumes', [
+                    'q' => $query,
+                    'maxResults' => 5,
+                    'printType' => 'books',
+                    'key' => $apiKey,
+                ]);
+        } catch (ConnectionException) {
+            return response()->json([
+                'message' => 'Không kết nối được Google Books. Vui lòng thử lại sau.',
+            ], 502);
+        }
+
+        if (! $response->successful()) {
+            return response()->json([
+                'message' => 'Google Books trả về lỗi HTTP ' . $response->status() . '.',
+            ], 502);
+        }
+
+        $payload = $response->json();
+        $items = is_array($payload) ? ($payload['items'] ?? []) : null;
+        if (! is_array($items)) {
+            return response()->json([
+                'message' => 'Google Books trả về dữ liệu không hợp lệ.',
+            ], 502);
+        }
+
+        $results = collect($items)
+            ->take(5)
+            ->map(function ($item): ?array {
+                if (! is_array($item) || ! is_array($item['volumeInfo'] ?? null)) {
+                    return null;
+                }
+
+                $info = $item['volumeInfo'];
+                if (! is_string($info['title'] ?? null)) {
+                    return null;
+                }
+                $title = trim($info['title']);
+                if ($title === '') {
+                    return null;
+                }
+
+                $identifiers = is_array($info['industryIdentifiers'] ?? null)
+                    ? $info['industryIdentifiers']
+                    : [];
+                $authors = is_array($info['authors'] ?? null)
+                    ? array_values(array_filter($info['authors'], 'is_string'))
+                    : [];
+                $imageLinks = is_array($info['imageLinks'] ?? null)
+                    ? $info['imageLinks']
+                    : [];
+
+                return [
+                    'title' => $title,
+                    'authors' => $authors,
+                    'publisher' => (string) ($info['publisher'] ?? ''),
+                    'published_date' => (string) ($info['publishedDate'] ?? ''),
+                    'isbn_13' => $this->googleBooksIdentifier($identifiers, 'ISBN_13'),
+                    'isbn_10' => $this->googleBooksIdentifier($identifiers, 'ISBN_10'),
+                    'thumbnail_url' => $this->googleBooksUrl($imageLinks['thumbnail'] ?? null, ['books.google.com']),
+                    'preview_url' => $this->googleBooksUrl($info['previewLink'] ?? null, ['books.google.com']),
+                ];
+            })
+            ->filter()
+            ->values();
+
+        return response()->json(['results' => $results]);
+    }
+
+    private function googleBooksQueryTerm(string $value): string
+    {
+        return '"' . str_replace('"', ' ', trim($value)) . '"';
+    }
+
+    private function googleBooksIdentifier(array $identifiers, string $type): ?string
+    {
+        foreach ($identifiers as $identifier) {
+            if (is_array($identifier)
+                && ($identifier['type'] ?? null) === $type
+                && is_string($identifier['identifier'] ?? null)) {
+                return $identifier['identifier'];
+            }
+        }
+
+        return null;
+    }
+
+    private function googleBooksUrl(mixed $url, array $allowedHosts): ?string
+    {
+        if (! is_string($url) || ! filter_var($url, FILTER_VALIDATE_URL)) {
+            return null;
+        }
+
+        $parts = parse_url($url);
+        if (! is_array($parts)
+            || ! in_array(strtolower((string) ($parts['host'] ?? '')), $allowedHosts, true)
+            || ! in_array(strtolower((string) ($parts['scheme'] ?? '')), ['http', 'https'], true)) {
+            return null;
+        }
+
+        return 'https://' . $parts['host'] . ($parts['path'] ?? '')
+            . (isset($parts['query']) ? '?' . $parts['query'] : '');
     }
 
     /**

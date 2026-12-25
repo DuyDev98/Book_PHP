@@ -23,7 +23,7 @@
             <div class="col-lg-8">
                 <div class="mb-3">
                     <label class="form-label fw-semibold">Tên sách <span class="text-danger">*</span></label>
-                    <input type="text" name="ten_sach" class="form-control @error('ten_sach') is-invalid @enderror" value="{{ old('ten_sach', $book->TenSach) }}" required>
+                    <input id="bookTitleInput" type="text" name="ten_sach" class="form-control @error('ten_sach') is-invalid @enderror" value="{{ old('ten_sach', $book->TenSach) }}" required>
                     @error('ten_sach')
                         <div class="invalid-feedback">{{ $message }}</div>
                     @enderror
@@ -73,7 +73,7 @@
 
                     <div class="col-md-6">
                         <label class="form-label fw-semibold">Tác giả <span class="text-danger">*</span></label>
-                        <select name="ma_tg" class="form-select @error('ma_tg') is-invalid @enderror" required>
+                        <select id="bookAuthorSelect" name="ma_tg" class="form-select @error('ma_tg') is-invalid @enderror" required>
                             <option value="">-- Chọn tác giả --</option>
                             @foreach($authors as $author)
                                 <option value="{{ $author->MaTG }}" {{ old('ma_tg', $book->MaTG) == $author->MaTG ? 'selected' : '' }}>
@@ -146,8 +146,15 @@
 
                     <div class="mb-3">
                         <label class="form-label small fw-semibold">Hoặc đổi URL ảnh:</label>
-                        <input type="url" name="anh_bia_url" class="form-control form-control-sm" placeholder="https://..." value="{{ old('anh_bia_url', $book->AnhBia) }}" oninput="previewUrl(this.value)">
+                        <input id="bookCoverUrlInput" type="url" name="anh_bia_url" class="form-control form-control-sm" placeholder="https://..." value="{{ old('anh_bia_url', $book->AnhBia) }}" oninput="previewUrl(this.value)">
                     </div>
+
+                    <button id="googleBooksSearchButton" type="button" class="btn btn-outline-primary w-100">
+                        <i class="fa-brands fa-google me-1"></i>Tìm ảnh và thông tin trên Google Books
+                    </button>
+                    <p class="form-text mb-2">Kết quả chỉ điền vào biểu mẫu khi bạn chọn; cần bấm “Lưu Cập Nhật” để lưu sách.</p>
+                    <div id="googleBooksSearchStatus" class="small mb-2" role="status" aria-live="polite"></div>
+                    <div id="googleBooksSearchResults" class="d-grid gap-2"></div>
                 </div>
 
                 <div class="d-grid gap-2 mt-4">
@@ -162,6 +169,14 @@
 </div>
 
 <script>
+    const bookTitleInput = document.getElementById('bookTitleInput');
+    const bookAuthorSelect = document.getElementById('bookAuthorSelect');
+    const bookCoverUrlInput = document.getElementById('bookCoverUrlInput');
+    const googleBooksSearchButton = document.getElementById('googleBooksSearchButton');
+    const googleBooksSearchStatus = document.getElementById('googleBooksSearchStatus');
+    const googleBooksSearchResults = document.getElementById('googleBooksSearchResults');
+    const googleBooksSearchUrl = @json(route('admin.books.googleBooks', $book->MaSach));
+
     function previewFile(input) {
         if (input.files && input.files[0]) {
             let reader = new FileReader();
@@ -176,5 +191,115 @@
             document.getElementById('imagePreview').src = url;
         }
     }
+
+    googleBooksSearchButton.addEventListener('click', async function() {
+        const title = bookTitleInput.value.trim();
+        const author = bookAuthorSelect.value
+            ? bookAuthorSelect.selectedOptions[0].textContent.trim()
+            : '';
+        googleBooksSearchResults.replaceChildren();
+
+        if (title.length < 2) {
+            googleBooksSearchStatus.textContent = 'Nhập tên sách trước khi tìm.';
+            return;
+        }
+
+        googleBooksSearchButton.disabled = true;
+        googleBooksSearchStatus.textContent = 'Đang tìm trên Google Books...';
+
+        try {
+            const params = new URLSearchParams({ q: title, author: author });
+            const response = await fetch(`${googleBooksSearchUrl}?${params.toString()}`, {
+                headers: { Accept: 'application/json' }
+            });
+            const payload = await response.json();
+
+            if (!response.ok) {
+                throw new Error(payload.message || 'Không thể tìm sách trên Google Books.');
+            }
+            if (!Array.isArray(payload.results)) {
+                throw new Error('Google Books trả về dữ liệu không hợp lệ.');
+            }
+            if (payload.results.length === 0) {
+                googleBooksSearchStatus.textContent = 'Không tìm thấy kết quả phù hợp.';
+                return;
+            }
+
+            googleBooksSearchStatus.textContent = `Tìm thấy ${payload.results.length} kết quả. Hãy kiểm tra kỹ trước khi chọn.`;
+            payload.results.forEach(function(result) {
+                const card = document.createElement('div');
+                card.className = 'card';
+
+                const body = document.createElement('div');
+                body.className = 'card-body p-2 d-flex gap-2';
+
+                if (result.thumbnail_url) {
+                    const image = document.createElement('img');
+                    image.src = result.thumbnail_url;
+                    image.alt = `Bìa sách ${result.title}`;
+                    image.loading = 'lazy';
+                    image.className = 'rounded border';
+                    image.style.width = '56px';
+                    image.style.height = '78px';
+                    image.style.objectFit = 'cover';
+                    body.appendChild(image);
+                }
+
+                const details = document.createElement('div');
+                details.className = 'small flex-grow-1';
+
+                const titleElement = document.createElement('strong');
+                titleElement.className = 'd-block';
+                titleElement.textContent = result.title;
+                details.appendChild(titleElement);
+
+                const metadata = [
+                    result.authors?.join(', '),
+                    result.publisher,
+                    result.published_date,
+                    result.isbn_13 ? `ISBN-13: ${result.isbn_13}` : ''
+                ].filter(Boolean).join(' · ');
+                const metadataElement = document.createElement('div');
+                metadataElement.className = 'text-muted mt-1';
+                metadataElement.textContent = metadata || 'Google Books không có thêm thông tin.';
+                details.appendChild(metadataElement);
+
+                if (result.preview_url) {
+                    const previewLink = document.createElement('a');
+                    previewLink.href = result.preview_url;
+                    previewLink.target = '_blank';
+                    previewLink.rel = 'noopener noreferrer';
+                    previewLink.textContent = 'Xem trên Google Books';
+                    previewLink.className = 'd-inline-block mt-1';
+                    details.appendChild(previewLink);
+                }
+
+                const selectButton = document.createElement('button');
+                selectButton.type = 'button';
+                selectButton.className = 'btn btn-sm btn-outline-success align-self-start text-nowrap';
+                selectButton.textContent = 'Chọn';
+                selectButton.addEventListener('click', function() {
+                    bookTitleInput.value = result.title;
+                    if (result.thumbnail_url) {
+                        document.querySelector('input[name="anh_bia_file"]').value = '';
+                        bookCoverUrlInput.value = result.thumbnail_url;
+                        previewUrl(result.thumbnail_url);
+                    }
+                    googleBooksSearchStatus.textContent = 'Đã điền kết quả vào biểu mẫu. Bấm “Lưu Cập Nhật” để lưu.';
+                });
+                details.appendChild(selectButton);
+
+                body.appendChild(details);
+                card.appendChild(body);
+                googleBooksSearchResults.appendChild(card);
+            });
+        } catch (error) {
+            googleBooksSearchStatus.textContent = error instanceof Error
+                ? error.message
+                : 'Không thể tìm sách trên Google Books.';
+        } finally {
+            googleBooksSearchButton.disabled = false;
+        }
+    });
 </script>
 @endsection
