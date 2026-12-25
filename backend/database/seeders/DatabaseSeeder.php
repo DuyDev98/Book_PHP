@@ -342,6 +342,7 @@ class DatabaseSeeder extends Seeder
         $this->call([
             ExtraDemoSeeder::class,
             RealisticFakeDataSeeder::class,
+            RealBookDeploySeeder::class,
         ]);
     }
 }
