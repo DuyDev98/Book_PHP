@@ -358,10 +358,10 @@
             const hasPendingCancelRequest = o.cancellation_request_status === 'pending';
 
             let statusOptions = [];
-            if (normalizedStatus === 'Đã giao') {
+            const isDeliveredLocked = normalizedStatus === 'Đã giao';
+            if (isDeliveredLocked) {
                 statusOptions = [
-                    { value: 'Đã giao', label: 'Đã giao' },
-                    { value: 'Đã hủy', label: 'Trả hàng / Hủy sau giao (Chờ hoàn tiền)' }
+                    { value: 'Đã giao', label: 'Đã giao (Hoàn tất)' }
                 ];
             } else if (normalizedStatus === 'Đã hủy') {
                 statusOptions = [{ value: 'Đã hủy', label: 'Đã hủy' }];
@@ -385,8 +385,8 @@
                 `<option value="${escapeHtml(opt.value)}" ${normalizedStatus === opt.value ? 'selected' : ''} ${opt.disabled ? 'disabled' : ''}>${escapeHtml(opt.label)}</option>`
             ).join('');
 
-            const statusNote = normalizedStatus === 'Đã giao'
-                ? 'Đơn đã giao chỉ được chuyển sang <strong>Trả hàng / Hủy sau giao</strong> (tự động hoàn kho và chuyển sang <strong>Cần hoàn tiền</strong>). Không thể lùi về trạng thái trước đó.'
+            const statusNote = isDeliveredLocked
+                ? 'Đơn hàng đã giao và hoàn tất thanh toán, không thể chỉnh sửa hoặc hủy.'
                 : normalizedStatus === 'Đã hủy' && pStatus === 'DaHoanTien'
                     ? 'Đơn đã hoàn tiền cho khách nên không thể khôi phục lại.'
                     : 'COD được thu khi giao hàng. Khi đơn bị hủy, kho và lượt dùng voucher được hoàn lại.';
@@ -446,7 +446,7 @@
                     <div class="row g-3 align-items-end">
                         <div class="col-md-5">
                             <label class="form-label small fw-bold"><i class="bi bi-truck me-1 text-primary"></i>Trạng thái vận đơn:</label>
-                            <select id="modalStatusSelect" class="form-select">
+                            <select id="modalStatusSelect" class="form-select" ${isDeliveredLocked ? 'disabled' : ''}>
                                 ${statusOptionsHtml}
                             </select>
                         </div>
@@ -466,8 +466,8 @@
                             ` : `<div class="form-control bg-light">${escapeHtml(paymentStatusLabel)}</div>`}
                         </div>
                         <div class="col-md-3">
-                            <button class="btn btn-primary w-100 fw-semibold" onclick="updateOrderStatus(${o.MaDH})">
-                                <i class="bi bi-check2 me-1"></i>Cập nhật
+                            <button class="btn btn-primary w-100 fw-semibold" onclick="updateOrderStatus(${o.MaDH})" ${isDeliveredLocked ? 'disabled' : ''}>
+                                <i class="bi bi-check2 me-1"></i>${isDeliveredLocked ? 'Đã chốt đơn' : 'Cập nhật'}
                             </button>
                         </div>
                     </div>

@@ -230,7 +230,7 @@ class DonHang extends Model
         return DB::transaction(function () use ($byAdmin) {
             $order = $this->khoaBanGhi();
 
-            if ($order->laDaHuy()) {
+            if ($order->laDaHuy() || $order->laDaGiao()) {
                 return false;
             }
 
@@ -327,7 +327,7 @@ class DonHang extends Model
         }
 
         if ($from === self::DA_GIAO) {
-            return $to === self::DA_HUY; // Trả hàng sau giao
+            return false; // Đơn đã giao là trạng thái cuối, không cho hủy hay lùi ngược
         }
 
         if ($from === self::DA_HUY) {

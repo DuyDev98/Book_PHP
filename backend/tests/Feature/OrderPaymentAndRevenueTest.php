@@ -249,27 +249,19 @@ class OrderPaymentAndRevenueTest extends TestCase
         $statsDelivered = $this->actingAs($this->adminUser, 'sanctum')->getJson('/api/admin/dashboard')->json('data');
         $this->assertEquals($initialRevenue + 250000, $statsDelivered['totalRevenue'], 'Doanh thu phải cộng thêm đơn Đã giao');
 
-        // 2. Chuyển sang Đã hủy (Khách hoàn trả/hủy sau giao)
-        $updateCancel = $this->actingAs($this->adminUser, 'sanctum')->putJson("/api/orders/{$donHang->MaDH}/status", [
-            'TrangThai' => 'Đã hủy',
-        ]);
-        $updateCancel->assertStatus(200);
-
-        // A refund due remains counted until the actual refund is recorded.
-        $statsCancelled = $this->actingAs($this->adminUser, 'sanctum')->getJson('/api/admin/dashboard')->json('data');
-        $this->assertEquals($initialRevenue + 250000, $statsCancelled['totalRevenue']);
-
+        // 2. Đơn đã giao được khóa cứng: cả Admin lẫn khách đều không thể hủy ngược lại
         $this->actingAs($this->adminUser, 'sanctum')->putJson("/api/orders/{$donHang->MaDH}/status", [
             'TrangThai' => 'Đã hủy',
-            'TrangThaiThanhToan' => DonHang::TT_DA_HOAN_TIEN,
-        ])->assertStatus(200);
+        ])->assertStatus(400);
 
-        $statsRefunded = $this->actingAs($this->adminUser, 'sanctum')->getJson('/api/admin/dashboard')->json('data');
-        $this->assertEquals($initialRevenue, $statsRefunded['totalRevenue']);
+        $this->actingAs($this->adminUser, 'sanctum')->putJson("/api/orders/{$donHang->MaDH}/cancel")
+            ->assertStatus(400);
 
-        // Sách phải được hoàn lại kho
-        $this->book1->refresh();
-        $this->assertEquals($stockBefore, $this->book1->SoLuongTon, 'Sách phải được tự động hoàn lại tồn kho khi đơn bị hủy');
+        // Doanh thu và trạng thái đơn giữ nguyên, kho không bị cộng lại
+        $statsAfterAttempt = $this->actingAs($this->adminUser, 'sanctum')->getJson('/api/admin/dashboard')->json('data');
+        $this->assertEquals($initialRevenue + 250000, $statsAfterAttempt['totalRevenue']);
+        $this->assertEquals(DonHang::DA_GIAO, $donHang->fresh()->TrangThai);
+        $this->assertEquals($stockBefore - 1, $this->book1->fresh()->SoLuongTon);
     }
 
     /**
