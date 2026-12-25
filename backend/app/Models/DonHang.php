@@ -162,6 +162,26 @@ class DonHang extends Model
         return $this->TrangThaiThanhToan === self::TT_PAID;
     }
 
+    public function laCod(): bool
+    {
+        return strtoupper((string) ($this->PhuongThucThanhToan ?: 'COD')) === 'COD';
+    }
+
+    /**
+     * Chỉ tính doanh thu từ các đơn đã thu tiền hoặc chờ hoàn tiền thuộc đơn thanh toán trước (không tính đơn COD đã hủy).
+     */
+    public function scopeTinhDoanhThu($query)
+    {
+        return $query->whereIn('TrangThaiThanhToan', self::TRANG_THAI_TINH_DOANH_THU)
+            ->where(function ($q) {
+                $q->whereNotIn('TrangThai', [self::DA_HUY, 'DaHuy'])
+                    ->orWhere(function ($q2) {
+                        $q2->whereNotNull('PhuongThucThanhToan')
+                            ->whereRaw('UPPER(PhuongThucThanhToan) != ?', ['COD']);
+                    });
+            });
+    }
+
     /**
      * Khách hàng chỉ được tự hủy khi đơn còn Chờ duyệt / Đang xử lý và CHƯA thanh toán
      */
@@ -207,10 +227,14 @@ class DonHang extends Model
     }
 
     /**
-     * Trạng thái thanh toán sau khi hủy: đơn đã thu tiền -> chuyển sang Cần hoàn tiền
+     * Trạng thái thanh toán sau khi hủy: chỉ đơn thanh toán trước (khác COD) đã thu tiền -> chuyển sang Cần hoàn tiền
      */
-    protected static function thanhToanKhiHuy(?string $current, ?string $paymentRef): ?string
+    protected static function thanhToanKhiHuy(?string $current, ?string $paymentRef, ?string $paymentMethod = null): ?string
     {
+        if (strtoupper((string) ($paymentMethod ?: 'COD')) === 'COD') {
+            return self::TT_PENDING;
+        }
+
         if ($current === self::TT_PAID && Str::startsWith((string) $paymentRef, 'MOCK-')) {
             return self::TT_PENDING;
         }
@@ -240,7 +264,14 @@ class DonHang extends Model
 
             $order->hoanKhoVaVoucher();
             $order->TrangThai = self::DA_HUY;
-            $order->TrangThaiThanhToan = self::thanhToanKhiHuy($order->TrangThaiThanhToan, $order->payment_ref);
+            $order->TrangThaiThanhToan = self::thanhToanKhiHuy(
+                $order->TrangThaiThanhToan,
+                $order->payment_ref,
+                $order->PhuongThucThanhToan
+            );
+            if ($order->laCod()) {
+                $order->paid_at = null;
+            }
             if ($byAdmin && $order->cancellation_request_status === self::CANCELLATION_REQUEST_PENDING) {
                 $order->cancellation_request_status = self::CANCELLATION_REQUEST_APPROVED;
                 $order->cancellation_request_reviewed_at = now();
@@ -300,8 +331,12 @@ class DonHang extends Model
                 $order->TrangThai = self::DA_HUY;
                 $order->TrangThaiThanhToan = self::thanhToanKhiHuy(
                     $order->TrangThaiThanhToan,
-                    $order->payment_ref
+                    $order->payment_ref,
+                    $order->PhuongThucThanhToan
                 );
+                if ($order->laCod()) {
+                    $order->paid_at = null;
+                }
                 $order->cancellation_request_status = self::CANCELLATION_REQUEST_APPROVED;
             } else {
                 $order->cancellation_request_status = self::CANCELLATION_REQUEST_REJECTED;
@@ -331,7 +366,7 @@ class DonHang extends Model
         }
 
         if ($from === self::DA_HUY) {
-            return in_array($to, $active, true); // Khôi phục đơn (không nhảy thẳng sang Đã giao)
+            return $to === self::CHO_DUYET; // Chỉ cho phép khôi phục về Chờ duyệt (khóa không cho khôi phục về Đang xử lý / Đang giao / Đã giao)
         }
 
         return false;
@@ -367,7 +402,8 @@ class DonHang extends Model
                 throw new \RuntimeException('Hãy xử lý yêu cầu hủy của khách trước khi bắt đầu giao đơn.');
             }
 
-            $isAllowedRefundUpdate = $newStatus === self::DA_HUY
+            $isAllowedRefundUpdate = ! $order->laCod()
+                && $newStatus === self::DA_HUY
                 && (
                     ($paymentStatus === self::TT_CAN_HOAN_TIEN && $oldPayment === self::TT_PAID)
                     || ($paymentStatus === self::TT_DA_HOAN_TIEN && in_array($oldPayment, [self::TT_PAID, self::TT_CAN_HOAN_TIEN], true))
@@ -391,9 +427,9 @@ class DonHang extends Model
                 $order->hoanKhoVaVoucher();
             }
 
-            // 2. Khôi phục từ Đã hủy: kiểm tra tồn kho trước khi trừ (chống âm kho)
+            // 2. Khôi phục từ Đã hủy về Chờ duyệt: kiểm tra & trừ lại tồn kho + voucher (chống âm kho / vượt lượt dùng)
             if ($oldStatus === self::DA_HUY && $newStatus !== self::DA_HUY) {
-                if ($oldPayment === self::TT_DA_HOAN_TIEN) {
+                if (! $order->laCod() && $oldPayment === self::TT_DA_HOAN_TIEN) {
                     throw new \RuntimeException('Đơn hàng đã hoàn tiền cho khách, không thể khôi phục. Vui lòng tạo đơn mới.');
                 }
 
@@ -408,7 +444,23 @@ class DonHang extends Model
                 }
 
                 if (! empty($order->MaGiamGia)) {
-                    MaGiamGia::where('Code', $order->MaGiamGia)->increment('DaSuDung', 1);
+                    $coupon = MaGiamGia::where('Code', $order->MaGiamGia)->lockForUpdate()->first();
+                    if ($coupon) {
+                        if ($coupon->SoLuong > 0 && $coupon->DaSuDung >= $coupon->SoLuong) {
+                            throw new \RuntimeException("Không thể khôi phục đơn hàng: Mã giảm giá '{$order->MaGiamGia}' đã hết lượt sử dụng.");
+                        }
+                        if ($coupon->GioiHanMoiKhach !== null && $coupon->GioiHanMoiKhach > 0) {
+                            $usedByCustomer = self::where('MaKH', $order->MaKH)
+                                ->where('MaGiamGia', $coupon->Code)
+                                ->where('MaDH', '!=', $order->MaDH)
+                                ->whereNotIn('TrangThai', [self::DA_HUY, 'DaHuy'])
+                                ->count();
+                            if ($usedByCustomer >= $coupon->GioiHanMoiKhach) {
+                                throw new \RuntimeException("Không thể khôi phục đơn hàng: Khách đã dùng hết lượt mã giảm giá '{$order->MaGiamGia}'.");
+                            }
+                        }
+                        $coupon->increment('DaSuDung', 1);
+                    }
                 }
             }
 
@@ -424,9 +476,12 @@ class DonHang extends Model
                 $newStatus,
                 $oldPayment,
                 $paymentStatus,
-                $order->payment_ref
+                $order->payment_ref,
+                $order->PhuongThucThanhToan
             );
-            if (in_array($order->TrangThaiThanhToan, self::TRANG_THAI_TINH_DOANH_THU, true) && ! $order->paid_at) {
+            if ($newStatus === self::DA_HUY && $order->laCod()) {
+                $order->paid_at = null;
+            } elseif (in_array($order->TrangThaiThanhToan, self::TRANG_THAI_TINH_DOANH_THU, true) && ! $order->paid_at) {
                 $order->paid_at = now();
             }
             $order->save();
@@ -443,10 +498,12 @@ class DonHang extends Model
         string $newStatus,
         string $oldPayment,
         ?string $input,
-        ?string $paymentRef
+        ?string $paymentRef,
+        ?string $paymentMethod = null
     ): string {
         $p = $input ?? $oldPayment;
         $refundStates = [self::TT_CAN_HOAN_TIEN, self::TT_DA_HOAN_TIEN];
+        $isCod = strtoupper((string) ($paymentMethod ?: 'COD')) === 'COD';
 
         // Đã giao = đã thu tiền (COD bưu tá thu / CK đã nhận)
         if ($newStatus === self::DA_GIAO) {
@@ -454,6 +511,9 @@ class DonHang extends Model
         }
 
         if ($newStatus === self::DA_HUY) {
+            if ($isCod) {
+                return self::TT_PENDING;
+            }
             if ($oldPayment === self::TT_PAID && Str::startsWith((string) $paymentRef, 'MOCK-')) {
                 return self::TT_PENDING;
             }

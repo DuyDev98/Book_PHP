@@ -471,7 +471,8 @@ class OrderController extends Controller
         $oldPayment = $order->TrangThaiThanhToan;
         $newStatus = DonHang::chuanHoaTrangThai($rawStatus);
 
-        $isAllowedRefundUpdate = $newStatus === DonHang::DA_HUY
+        $isAllowedRefundUpdate = ! $order->laCod()
+            && $newStatus === DonHang::DA_HUY
             && (
                 ($paymentStatus === DonHang::TT_CAN_HOAN_TIEN && $oldPayment === DonHang::TT_PAID)
                 || ($paymentStatus === DonHang::TT_DA_HOAN_TIEN && in_array($oldPayment, [DonHang::TT_PAID, DonHang::TT_CAN_HOAN_TIEN], true))

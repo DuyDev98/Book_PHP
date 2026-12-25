@@ -120,7 +120,7 @@ class OrderCancellationRequestTest extends TestCase
             'NgayDat' => now(),
             'TongTien' => 130000,
             'PhiVanChuyen' => 30000,
-            'PhuongThucThanhToan' => 'COD',
+            'PhuongThucThanhToan' => 'VIETQR',
             'TrangThaiThanhToan' => DonHang::TT_PAID,
             'payment_ref' => 'CANCEL-'.Str::uuid(),
             'paid_at' => now(),

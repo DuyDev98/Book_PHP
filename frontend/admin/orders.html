@@ -127,17 +127,19 @@
 
         function renderPaymentCell(o) {
             const method = (o.PhuongThucThanhToan || 'COD').toUpperCase();
+            const isCod = method === 'COD';
+            const isCancelled = ['Đã hủy', 'DaHuy'].includes(o.TrangThai);
             const methodLabel = method === 'VIETQR' ? 'VietQR (đơn cũ)' : method;
             const pStatus = o.TrangThaiThanhToan || 'pending';
             const paymentRef = String(o.payment_ref || '');
             let badge = '<span class="badge bg-light text-secondary border">Thu hộ COD</span>';
-            if (pStatus === 'CanHoanTien') {
+            if (!isCod && pStatus === 'CanHoanTien') {
                 badge = '<span class="badge bg-danger-subtle text-danger border border-danger-subtle">Cần hoàn tiền</span>';
-            } else if (pStatus === 'DaHoanTien') {
+            } else if (!isCod && pStatus === 'DaHoanTien') {
                 badge = '<span class="badge bg-info-subtle text-info-emphasis border">Đã hoàn tiền</span>';
             } else if (paymentRef.toUpperCase().startsWith('MOCK-')) {
                 badge = `<span class="badge bg-danger-subtle text-danger border border-danger-subtle">DEMO · ${escapeHtml(paymentRef)}</span>`;
-            } else if (pStatus === 'paid') {
+            } else if (pStatus === 'paid' && !(isCod && isCancelled)) {
                 badge = '<span class="badge bg-success-subtle text-success">Đã thanh toán</span>';
             } else if (method === 'VIETQR') {
                 badge = '<span class="badge bg-warning-subtle text-warning-emphasis">Thanh toán cũ, xử lý ngoài hệ thống</span>';
@@ -244,13 +246,14 @@
         function renderDetailModalContent(o) {
             const pStatus = o.TrangThaiThanhToan || 'pending';
             const paymentMethod = (o.PhuongThucThanhToan || 'COD').toUpperCase();
+            const isCod = paymentMethod === 'COD';
             const paymentRef = String(o.payment_ref || '');
             const isMockPayment = paymentRef.toUpperCase().startsWith('MOCK-');
             const isDelivered = ['Đã giao', 'DaGiao'].includes(o.TrangThai);
             const isCancelled = ['Đã hủy', 'DaHuy'].includes(o.TrangThai);
             const isLegacyTransfer = paymentMethod === 'VIETQR';
             const canModifyItems = !isDelivered && !isCancelled
-                && pStatus !== 'paid';
+                && (isCod || pStatus !== 'paid');
             const items = (o.chi_tiets || []).map(item => {
                 const b = item.sach || {};
                 return `
@@ -275,7 +278,7 @@
                 `;
             }).join('');
 
-            const showRefundOptions = isCancelled && ['paid', 'CanHoanTien', 'DaHoanTien'].includes(pStatus);
+            const showRefundOptions = !isCod && isCancelled && ['paid', 'CanHoanTien', 'DaHoanTien'].includes(pStatus);
             const showLegacyVietQrConfirm = isLegacyTransfer && !isCancelled && ['pending', 'pending_verify'].includes(pStatus);
             const canSubmitStatusUpdate = !isDelivered || showLegacyVietQrConfirm;
             let cancellationRequestPanel = '';
@@ -311,13 +314,16 @@
                     </div>
                 `;
             }
+            const effectivePayStatus = (isCod && (isCancelled || ['CanHoanTien', 'DaHoanTien'].includes(pStatus)))
+                ? 'pending'
+                : pStatus;
             const paymentStatusLabel = {
                 pending: 'Chưa thanh toán',
                 pending_verify: 'Đơn chuyển khoản cũ chưa đối soát',
                 paid: 'Đã thanh toán',
                 CanHoanTien: 'Cần hoàn tiền cho khách',
                 DaHoanTien: 'Đã hoàn tiền cho khách'
-            }[pStatus] || pStatus;
+            }[effectivePayStatus] || effectivePayStatus;
             let paymentReviewPanel = '';
             if (isMockPayment) {
                 paymentReviewPanel = `
@@ -334,7 +340,7 @@
                         <div class="small mt-1">Không thể tạo QR hoặc đối soát từ hệ thống. Giữ nguyên dữ liệu lịch sử; nếu cần xử lý đơn này, liên hệ khách và cập nhật trạng thái thủ công.</div>
                     </div>
                 `;
-            } else if (pStatus === 'CanHoanTien') {
+            } else if (!isCod && pStatus === 'CanHoanTien') {
                 paymentReviewPanel = `
                     <div class="alert alert-warning">
                         <strong><i class="bi bi-arrow-counterclockwise me-1"></i>Đang chờ hoàn tiền thực tế</strong>
@@ -367,11 +373,9 @@
                 ];
             } else if (normalizedStatus === 'Đã hủy') {
                 statusOptions = [{ value: 'Đã hủy', label: 'Đã hủy' }];
-                if (pStatus !== 'DaHoanTien') {
+                if (isCod || pStatus !== 'DaHoanTien') {
                     statusOptions.push(
-                        { value: 'ChoDuyet', label: 'Khôi phục về Chờ duyệt' },
-                        { value: 'Đang xử lý', label: 'Khôi phục về Đang xử lý' },
-                        { value: 'Đang giao', label: 'Khôi phục về Đang giao' }
+                        { value: 'ChoDuyet', label: 'Khôi phục về Chờ duyệt' }
                     );
                 }
             } else {
@@ -380,7 +384,7 @@
                     { value: 'Đang xử lý', label: 'Đang xử lý (Đóng gói)' },
                     { value: 'Đang giao', label: 'Đang giao hàng', disabled: hasPendingCancelRequest },
                     { value: 'Đã giao', label: 'Đã giao', disabled: hasPendingCancelRequest },
-                    { value: 'Đã hủy', label: pStatus === 'paid' ? 'Đã hủy (Chờ hoàn tiền)' : 'Đã hủy (Tự động hoàn kho)' }
+                    { value: 'Đã hủy', label: (!isCod && pStatus === 'paid') ? 'Đã hủy (Chờ hoàn tiền)' : 'Đã hủy (Tự động hoàn kho)' }
                 ];
             }
             const statusOptionsHtml = statusOptions.map(opt =>
@@ -389,9 +393,11 @@
 
             const statusNote = isDeliveredLocked
                 ? 'Đơn hàng đã giao và hoàn tất thanh toán, không thể chỉnh sửa hoặc hủy.'
-                : normalizedStatus === 'Đã hủy' && pStatus === 'DaHoanTien'
+                : normalizedStatus === 'Đã hủy' && !isCod && pStatus === 'DaHoanTien'
                     ? 'Đơn đã hoàn tiền cho khách nên không thể khôi phục lại.'
-                    : 'COD được thu khi giao hàng. Khi đơn bị hủy, kho và lượt dùng voucher được hoàn lại.';
+                    : normalizedStatus === 'Đã hủy'
+                        ? 'Đơn đã hủy chỉ có thể khôi phục về Chờ duyệt (hệ thống sẽ kiểm tra và trừ lại tồn kho/voucher), không cho nhảy thẳng sang Đang xử lý hoặc Đang giao.'
+                        : 'COD được thu khi giao hàng. Khi đơn bị hủy, kho và lượt dùng voucher được hoàn lại.';
 
             const html = `
                 <div class="d-flex justify-content-end mb-3">
@@ -586,7 +592,7 @@
                     <div style="text-align:right;margin-top:16px;line-height:1.8;">
                         ${Number(o.SoTienGiam) > 0 ? `<div>Voucher (${escapeHtml(o.MaGiamGia || '')}): <strong>-${formatMoney(o.SoTienGiam)}</strong></div>` : ''}
                         <div>Phí vận chuyển: <strong>${formatMoney(o.PhiVanChuyen)}</strong></div>
-                        <div style="font-size:1.25rem;color:#dc2626;"><strong>TỔNG THU: ${['paid', 'CanHoanTien', 'DaHoanTien'].includes(o.TrangThaiThanhToan) ? '0 đ (Đã thanh toán)' : formatMoney(o.TongTien)}</strong></div>
+                        <div style="font-size:1.25rem;color:#dc2626;"><strong>TỔNG THU: ${((o.PhuongThucThanhToan || 'COD').toUpperCase() !== 'COD' || !['Đã hủy', 'DaHuy'].includes(o.TrangThai)) && ['paid', 'CanHoanTien', 'DaHoanTien'].includes(o.TrangThaiThanhToan) ? '0 đ (Đã thanh toán)' : formatMoney(o.TongTien)}</strong></div>
                     </div>
                     <script>window.onload = () => window.print();<\/script>
                 </body>

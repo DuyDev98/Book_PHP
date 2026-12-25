@@ -191,15 +191,17 @@
 
         function getPaymentBadge(order) {
             const method = (order.PhuongThucThanhToan || 'COD').toUpperCase();
+            const isCod = method === 'COD';
+            const isCancelled = ['Đã hủy', 'DaHuy'].includes(order.TrangThai);
             const methodLabel = method === 'VIETQR' ? 'VietQR (đơn cũ)' : method;
             const payStatus = order.TrangThaiThanhToan || 'pending';
-            if (payStatus === 'CanHoanTien') {
+            if (!isCod && payStatus === 'CanHoanTien') {
                 return `<span class="badge bg-danger-subtle text-danger border rounded-pill px-2 py-1"><i class="bi bi-arrow-counterclockwise me-1"></i>${methodLabel} • Chờ hoàn tiền</span>`;
             }
-            if (payStatus === 'DaHoanTien') {
+            if (!isCod && payStatus === 'DaHoanTien') {
                 return `<span class="badge bg-info-subtle text-info-emphasis border rounded-pill px-2 py-1"><i class="bi bi-check-circle me-1"></i>${methodLabel} • Đã hoàn tiền</span>`;
             }
-            if (payStatus === 'paid') {
+            if (payStatus === 'paid' && !(isCod && isCancelled)) {
                 return `<span class="badge bg-success-subtle text-success border rounded-pill px-2 py-1"><i class="bi bi-check2-all me-1"></i>${methodLabel} • Đã thanh toán</span>`;
             }
             if (method === 'VIETQR') {

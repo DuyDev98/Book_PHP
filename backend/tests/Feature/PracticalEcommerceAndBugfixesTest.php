@@ -89,8 +89,12 @@ class PracticalEcommerceAndBugfixesTest extends TestCase
             'DonGia' => 100000,
         ]);
 
-        $res = $this->actingAs($this->admin, 'sanctum')->putJson("/api/orders/{$order->MaDH}/status", [
+        $this->actingAs($this->admin, 'sanctum')->putJson("/api/orders/{$order->MaDH}/status", [
             'TrangThai' => 'Đang giao',
+        ])->assertStatus(400);
+
+        $res = $this->actingAs($this->admin, 'sanctum')->putJson("/api/orders/{$order->MaDH}/status", [
+            'TrangThai' => DonHang::CHO_DUYET,
         ]);
 
         $res->assertStatus(400);

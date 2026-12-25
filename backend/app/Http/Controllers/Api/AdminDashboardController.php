@@ -22,13 +22,13 @@ class AdminDashboardController extends Controller
     {
         $now = Carbon::now();
 
-        // Refunds are deducted only after the bank refund is completed.
-        $monthlyRevenue = DonHang::whereIn('TrangThaiThanhToan', DonHang::TRANG_THAI_TINH_DOANH_THU)
+        // Refunds are deducted only after the bank refund is completed; cancelled COD orders are never counted.
+        $monthlyRevenue = DonHang::tinhDoanhThu()
             ->whereMonth('paid_at', $now->month)
             ->whereYear('paid_at', $now->year)
             ->sum('TongTien');
 
-        $totalRevenue = DonHang::whereIn('TrangThaiThanhToan', DonHang::TRANG_THAI_TINH_DOANH_THU)->sum('TongTien');
+        $totalRevenue = DonHang::tinhDoanhThu()->sum('TongTien');
 
         // 3. Tổng số đơn hàng trong tháng (Loại trừ hoàn toàn các đơn 'Đã hủy')
         $monthlyOrderCount = DonHang::whereNotIn('TrangThai', ['Đã hủy', 'DaHuy'])
@@ -51,9 +51,9 @@ class AdminDashboardController extends Controller
             ->take(10)
             ->get();
 
-        // 7. Biểu đồ tiền đã nhận, trừ khoản hoàn tiền đã hoàn tất
+        // 7. Biểu đồ tiền đã nhận, trừ khoản hoàn tiền đã hoàn tất (loại trừ COD đã hủy)
         $sevenDaysAgo = Carbon::now()->subDays(6)->startOfDay();
-        $dailyRevenuesRaw = DonHang::whereIn('TrangThaiThanhToan', DonHang::TRANG_THAI_TINH_DOANH_THU)
+        $dailyRevenuesRaw = DonHang::tinhDoanhThu()
             ->where('paid_at', '>=', $sevenDaysAgo)
             ->select(
                 DB::raw('DATE(paid_at) as date'),

@@ -174,7 +174,7 @@ class OrderPaymentAndRevenueTest extends TestCase
             'NgayDat' => now(),
             'TongTien' => 125000,
             'PhiVanChuyen' => 0,
-            'PhuongThucThanhToan' => 'COD',
+            'PhuongThucThanhToan' => 'VIETQR',
             'TrangThaiThanhToan' => DonHang::TT_PAID,
             'paid_at' => now(),
             'DiaChiGiaoHang' => 'Hà Nội',
@@ -210,6 +210,63 @@ class OrderPaymentAndRevenueTest extends TestCase
             ->json('data');
         $this->assertSame($initialRevenue, $refundedStats['totalRevenue']);
         $this->assertSame($initialStats['monthlyRevenue'], $refundedStats['monthlyRevenue']);
+    }
+
+    public function test_cancelled_cod_order_never_requires_refund_and_is_excluded_from_revenue()
+    {
+        $initialStats = $this->actingAs($this->adminUser, 'sanctum')
+            ->getJson('/api/admin/dashboard')
+            ->json('data');
+        $initialRevenue = $initialStats['totalRevenue'];
+        $initialMonthly = $initialStats['monthlyRevenue'];
+
+        // 1. Đơn COD chưa thu tiền hoặc thậm chí bị đánh dấu paid -> khi hủy vẫn về pending, không bao giờ là CanHoanTien
+        $codOrder = DonHang::create([
+            'MaKH' => $this->customer->MaKH,
+            'NgayDat' => now(),
+            'TongTien' => 180000,
+            'PhiVanChuyen' => 30000,
+            'PhuongThucThanhToan' => 'COD',
+            'TrangThaiThanhToan' => DonHang::TT_PAID,
+            'paid_at' => now(),
+            'DiaChiGiaoHang' => 'Hà Nội',
+            'TrangThai' => DonHang::DANG_XU_LY,
+        ]);
+
+        $this->actingAs($this->adminUser, 'sanctum')
+            ->putJson("/api/orders/{$codOrder->MaDH}/status", ['TrangThai' => DonHang::DA_HUY])
+            ->assertOk()
+            ->assertJsonPath('data.TrangThai', DonHang::DA_HUY)
+            ->assertJsonPath('data.TrangThaiThanhToan', DonHang::TT_PENDING);
+
+        $this->assertNull($codOrder->fresh()->paid_at);
+
+        // Chặn ép CanHoanTien lên đơn COD
+        $this->actingAs($this->adminUser, 'sanctum')
+            ->putJson("/api/orders/{$codOrder->MaDH}/status", [
+                'TrangThai' => DonHang::DA_HUY,
+                'TrangThaiThanhToan' => DonHang::TT_CAN_HOAN_TIEN,
+            ])
+            ->assertStatus(409);
+
+        // 2. Kể cả dữ liệu cũ có đơn COD đã hủy mang CanHoanTien -> Dashboard vẫn không tính vào doanh thu
+        DonHang::create([
+            'MaKH' => $this->customer->MaKH,
+            'NgayDat' => now(),
+            'TongTien' => 220000,
+            'PhiVanChuyen' => 0,
+            'PhuongThucThanhToan' => 'COD',
+            'TrangThaiThanhToan' => DonHang::TT_CAN_HOAN_TIEN,
+            'paid_at' => now(),
+            'DiaChiGiaoHang' => 'Hà Nội',
+            'TrangThai' => DonHang::DA_HUY,
+        ]);
+
+        $statsAfter = $this->actingAs($this->adminUser, 'sanctum')
+            ->getJson('/api/admin/dashboard')
+            ->json('data');
+        $this->assertSame($initialRevenue, $statsAfter['totalRevenue']);
+        $this->assertSame($initialMonthly, $statsAfter['monthlyRevenue']);
     }
 
     /**

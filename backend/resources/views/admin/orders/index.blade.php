@@ -71,7 +71,12 @@
                                 @endif
                             </td>
                             <td>
-                                @if(in_array($o->TrangThai, ['Đã giao', 'DaGiao']))
+                                @php
+                                    $isDeliveredRow = in_array($o->TrangThai, ['Đã giao', 'DaGiao']);
+                                    $isCancelledRow = in_array($o->TrangThai, ['Đã hủy', 'DaHuy']);
+                                    $isRefundedNonCod = ! $o->laCod() && $o->TrangThaiThanhToan === 'DaHoanTien';
+                                @endphp
+                                @if($isDeliveredRow)
                                     <div class="d-flex align-items-center gap-1">
                                         <select class="form-select form-select-sm" style="width: 140px;" disabled>
                                             <option selected>Đã giao</option>
@@ -80,15 +85,29 @@
                                             <i class="fa-solid fa-lock"></i>
                                         </span>
                                     </div>
+                                @elseif($isCancelledRow && $isRefundedNonCod)
+                                    <div class="d-flex align-items-center gap-1">
+                                        <select class="form-select form-select-sm" style="width: 140px;" disabled>
+                                            <option selected>Đã hủy</option>
+                                        </select>
+                                        <span class="badge bg-secondary-subtle text-secondary border py-1 px-2" title="Đã hoàn tiền, không thể khôi phục">
+                                            <i class="fa-solid fa-lock"></i>
+                                        </span>
+                                    </div>
                                 @else
                                     <form action="{{ route('admin.orders.status', $o->MaDH) }}" method="POST" class="d-flex align-items-center gap-1">
                                         @csrf
                                         <select name="trang_thai" class="form-select form-select-sm" style="width: 140px;">
-                                            <option value="ChoDuyet" {{ in_array($o->TrangThai, ['ChoDuyet', 'Chờ duyệt', 'Chờ xác nhận']) ? 'selected' : '' }}>Chờ duyệt</option>
-                                            <option value="Đang xử lý" {{ in_array($o->TrangThai, ['Đang xử lý', 'DangXuLy']) ? 'selected' : '' }}>Đang xử lý</option>
-                                            <option value="Đang giao" {{ in_array($o->TrangThai, ['Đang giao', 'DangGiao']) ? 'selected' : '' }}>Đang giao</option>
-                                            <option value="Đã giao" {{ in_array($o->TrangThai, ['Đã giao', 'DaGiao']) ? 'selected' : '' }}>Đã giao</option>
-                                            <option value="Đã hủy" {{ in_array($o->TrangThai, ['Đã hủy', 'DaHuy']) ? 'selected' : '' }}>Đã hủy</option>
+                                            @if($isCancelledRow)
+                                                <option value="Đã hủy" selected>Đã hủy</option>
+                                                <option value="ChoDuyet">Khôi phục Chờ duyệt</option>
+                                            @else
+                                                <option value="ChoDuyet" {{ in_array($o->TrangThai, ['ChoDuyet', 'Chờ duyệt', 'Chờ xác nhận']) ? 'selected' : '' }}>Chờ duyệt</option>
+                                                <option value="Đang xử lý" {{ in_array($o->TrangThai, ['Đang xử lý', 'DangXuLy']) ? 'selected' : '' }}>Đang xử lý</option>
+                                                <option value="Đang giao" {{ in_array($o->TrangThai, ['Đang giao', 'DangGiao']) ? 'selected' : '' }}>Đang giao</option>
+                                                <option value="Đã giao" {{ $isDeliveredRow ? 'selected' : '' }}>Đã giao</option>
+                                                <option value="Đã hủy">Đã hủy</option>
+                                            @endif
                                         </select>
                                         <button type="submit" class="btn btn-outline-success btn-sm py-1 px-2" title="Cập nhật">
                                             <i class="fa-solid fa-check"></i>
