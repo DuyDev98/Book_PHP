@@ -20,7 +20,7 @@
     </style>
     @stack('styles')
 </head>
-<body>
+<body class="{{ request()->routeIs('home') ? 'home-page' : '' }}">
 
     <!-- Header & Navigation -->
     <nav class="navbar navbar-expand-lg navbar-dark navbar-custom sticky-top">
@@ -34,7 +34,7 @@
 
             <div class="collapse navbar-collapse" id="navbarContent">
                 <!-- Search Bar -->
-                <form class="d-flex mx-auto my-2 my-lg-0 w-50" action="{{ route('books.index') }}" method="GET">
+                <form class="navbar-search d-flex mx-auto my-2 my-lg-0 w-50" action="{{ route('books.index') }}" method="GET">
                     <div class="input-group">
                         <input type="text" class="form-control" name="keyword" placeholder="Tìm tên sách, tác giả..." value="{{ request('keyword') }}">
                         <button class="btn btn-warning px-3" type="submit">

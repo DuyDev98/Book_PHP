@@ -122,14 +122,24 @@ class Sach extends Model
      */
     public function getAnhBiaUrlAttribute(): string
     {
-        if (empty($this->AnhBia)) {
-            return 'https://images.unsplash.com/photo-1544716278-ca5e3f4abd8c?w=500&q=80';
-        }
-        if (str_starts_with($this->AnhBia, 'http://') || str_starts_with($this->AnhBia, 'https://')) {
-            return $this->AnhBia;
+        $fallback = asset('assets/covers/book-placeholder.svg');
+        $cover = trim((string) $this->AnhBia);
+
+        if ($cover === '') {
+            return $fallback;
         }
 
-        return asset($this->AnhBia);
+        if (preg_match('/^https?:\\/\\//i', $cover)) {
+            return filter_var($cover, FILTER_VALIDATE_URL) ? $cover : $fallback;
+        }
+
+        if (preg_match('/^[a-z][a-z0-9+.-]*:/i', $cover)
+            || str_contains($cover, '<')
+            || str_contains($cover, '>')) {
+            return $fallback;
+        }
+
+        return asset(ltrim($cover, '/'));
     }
 
     /**

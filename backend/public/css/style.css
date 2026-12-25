@@ -27,6 +27,76 @@ main {
     box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
 }
 
+.home-page .navbar-collapse {
+    min-width: 0;
+    gap: 0.75rem;
+}
+
+.home-page .navbar-search {
+    flex: 1 1 16rem;
+    width: auto !important;
+    min-width: 0;
+    max-width: 30rem;
+    margin-inline: 1rem !important;
+}
+
+.home-page .navbar-nav {
+    flex-shrink: 0;
+    flex-wrap: nowrap;
+    gap: 0.25rem !important;
+}
+
+.home-page .navbar-nav .nav-link,
+.home-page .navbar-nav .btn,
+.home-page .brand-logo {
+    white-space: nowrap;
+}
+
+.home-page .book-card .card-body {
+    flex: 1 1 auto;
+    min-width: 0;
+}
+
+.home-page .book-card .book-cover {
+    width: 100%;
+    background: #f0f2f5;
+}
+
+.home-page .book-card .card-body .d-flex.align-items-baseline {
+    flex-wrap: wrap;
+}
+
+@media (min-width: 992px) and (max-width: 1199.98px) {
+    .home-page .navbar-search {
+        flex-basis: 12rem;
+        max-width: 20rem;
+        margin-inline: 0.5rem !important;
+    }
+
+    .home-page .navbar-nav .nav-link {
+        padding-right: 0.35rem;
+        padding-left: 0.35rem;
+    }
+
+    .home-page .brand-logo {
+        font-size: 1.15rem;
+    }
+}
+
+@media (max-width: 991.98px) {
+    .home-page .navbar-search {
+        width: 100% !important;
+        max-width: none;
+        margin: 0.5rem 0 !important;
+    }
+
+    .home-page .book-card .btn {
+        padding-right: 0.35rem;
+        padding-left: 0.35rem;
+        font-size: 0.75rem;
+    }
+}
+
 .brand-logo {
     font-size: 1.4rem;
     font-weight: 700;

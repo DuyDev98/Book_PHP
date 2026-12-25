@@ -63,7 +63,7 @@
                         <div class="col-6 col-md-4 col-lg-3">
                             <div class="card book-card shadow-sm">
                                 <div class="position-relative">
-                                    <img src="{{ $book->anh_bia_url }}" class="card-img-top book-cover" alt="{{ $book->TenSach }}" style="height: 260px; object-fit: cover;">
+                                    <img src="{{ $book->anh_bia_url }}" data-fallback="{{ asset('assets/covers/book-placeholder.svg') }}" onerror="this.onerror=null;this.src=this.dataset.fallback;" class="card-img-top book-cover" alt="{{ $book->TenSach }}" style="height: 260px; object-fit: cover;">
                                     @if($book->PhanTramGiamGia > 0)
                                         <span class="badge bg-danger position-absolute top-0 start-0 m-2 px-2 py-1 fs-6">
                                             -{{ $book->PhanTramGiamGia }}%
@@ -75,7 +75,7 @@
                                         </div>
                                     @endif
                                 </div>
-                                <div class="card-body d-flex flex-direction-column justify-content-between p-3">
+                                <div class="card-body d-flex flex-column justify-content-between p-3">
                                     <div>
                                         <small class="text-muted d-block mb-1">
                                             <i class="fa-solid fa-user-pen me-1"></i>{{ $book->tacGia->TenTG ?? 'Nhiều tác giả' }}
@@ -88,11 +88,11 @@
                                     </div>
                                     <div class="mt-3">
                                         <div class="d-flex align-items-baseline gap-2 mb-2">
-                                            <span class="text-danger fw-bold fs-5">
+                                            <span class="text-danger fw-bold fs-5 text-nowrap">
                                                 {{ number_format($book->gia_hien_hanh, 0, ',', '.') }} đ
                                             </span>
                                             @if($book->IsSale && $book->GiaSale)
-                                                <del class="text-muted small">{{ number_format($book->GiaBan, 0, ',', '.') }} đ</del>
+                                                <del class="text-muted small text-nowrap">{{ number_format($book->GiaBan, 0, ',', '.') }} đ</del>
                                             @endif
                                         </div>
                                         <div class="d-grid gap-2">
@@ -101,7 +101,7 @@
                                                     @csrf
                                                     <input type="hidden" name="ma_sach" value="{{ $book->MaSach }}">
                                                     <input type="hidden" name="so_luong" value="1">
-                                                    <button type="submit" class="btn btn-outline-primary btn-sm w-100 rounded-pill">
+                                                    <button type="submit" class="btn btn-outline-primary btn-sm w-100 rounded-pill text-nowrap">
                                                         <i class="fa-solid fa-cart-plus me-1"></i>Thêm giỏ hàng
                                                     </button>
                                                 </form>
@@ -131,10 +131,10 @@
                     <div class="col-6 col-md-4 col-lg-3">
                         <div class="card book-card shadow-sm">
                             <div class="position-relative">
-                                <img src="{{ $book->anh_bia_url }}" class="card-img-top book-cover" alt="{{ $book->TenSach }}" style="height: 260px; object-fit: cover;">
+                                <img src="{{ $book->anh_bia_url }}" data-fallback="{{ asset('assets/covers/book-placeholder.svg') }}" onerror="this.onerror=null;this.src=this.dataset.fallback;" class="card-img-top book-cover" alt="{{ $book->TenSach }}" style="height: 260px; object-fit: cover;">
                                 <span class="badge bg-success position-absolute top-0 end-0 m-2">Mới</span>
                             </div>
-                            <div class="card-body d-flex flex-direction-column justify-content-between p-3">
+                            <div class="card-body d-flex flex-column justify-content-between p-3">
                                 <div>
                                     <small class="text-muted d-block mb-1">
                                         <i class="fa-solid fa-user-pen me-1"></i>{{ $book->tacGia->TenTG ?? 'Chưa rõ' }}
@@ -147,7 +147,7 @@
                                 </div>
                                 <div class="mt-3">
                                     <div class="d-flex align-items-baseline gap-2 mb-2">
-                                        <span class="text-primary fw-bold fs-5">
+                                        <span class="text-primary fw-bold fs-5 text-nowrap">
                                             {{ number_format($book->gia_hien_hanh, 0, ',', '.') }} đ
                                         </span>
                                     </div>
@@ -157,7 +157,7 @@
                                                 @csrf
                                                 <input type="hidden" name="ma_sach" value="{{ $book->MaSach }}">
                                                 <input type="hidden" name="so_luong" value="1">
-                                                <button type="submit" class="btn btn-outline-primary btn-sm w-100 rounded-pill">
+                                                <button type="submit" class="btn btn-outline-primary btn-sm w-100 rounded-pill text-nowrap">
                                                     <i class="fa-solid fa-cart-plus me-1"></i>Thêm giỏ hàng
                                                 </button>
                                             </form>
