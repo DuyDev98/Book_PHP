@@ -349,6 +349,48 @@
                 `;
             }
 
+            const normalizedStatus = ['ChoDuyet', 'Chờ duyệt', 'Chờ xác nhận'].includes(o.TrangThai) ? 'ChoDuyet'
+                : ['Đang xử lý', 'DangXuLy'].includes(o.TrangThai) ? 'Đang xử lý'
+                : ['Đang giao', 'DangGiao'].includes(o.TrangThai) ? 'Đang giao'
+                : ['Đã giao', 'DaGiao'].includes(o.TrangThai) ? 'Đã giao'
+                : ['Đã hủy', 'DaHuy'].includes(o.TrangThai) ? 'Đã hủy'
+                : o.TrangThai;
+            const hasPendingCancelRequest = o.cancellation_request_status === 'pending';
+
+            let statusOptions = [];
+            if (normalizedStatus === 'Đã giao') {
+                statusOptions = [
+                    { value: 'Đã giao', label: 'Đã giao' },
+                    { value: 'Đã hủy', label: 'Trả hàng / Hủy sau giao (Chờ hoàn tiền)' }
+                ];
+            } else if (normalizedStatus === 'Đã hủy') {
+                statusOptions = [{ value: 'Đã hủy', label: 'Đã hủy' }];
+                if (pStatus !== 'DaHoanTien') {
+                    statusOptions.push(
+                        { value: 'ChoDuyet', label: 'Khôi phục về Chờ duyệt' },
+                        { value: 'Đang xử lý', label: 'Khôi phục về Đang xử lý' },
+                        { value: 'Đang giao', label: 'Khôi phục về Đang giao' }
+                    );
+                }
+            } else {
+                statusOptions = [
+                    { value: 'ChoDuyet', label: 'ChoDuyet (Chờ duyệt đơn)' },
+                    { value: 'Đang xử lý', label: 'Đang xử lý (Đóng gói)' },
+                    { value: 'Đang giao', label: 'Đang giao hàng', disabled: hasPendingCancelRequest },
+                    { value: 'Đã giao', label: 'Đã giao', disabled: hasPendingCancelRequest },
+                    { value: 'Đã hủy', label: pStatus === 'paid' ? 'Đã hủy (Chờ hoàn tiền)' : 'Đã hủy (Tự động hoàn kho)' }
+                ];
+            }
+            const statusOptionsHtml = statusOptions.map(opt =>
+                `<option value="${escapeHtml(opt.value)}" ${normalizedStatus === opt.value ? 'selected' : ''} ${opt.disabled ? 'disabled' : ''}>${escapeHtml(opt.label)}</option>`
+            ).join('');
+
+            const statusNote = normalizedStatus === 'Đã giao'
+                ? 'Đơn đã giao chỉ được chuyển sang <strong>Trả hàng / Hủy sau giao</strong> (tự động hoàn kho và chuyển sang <strong>Cần hoàn tiền</strong>). Không thể lùi về trạng thái trước đó.'
+                : normalizedStatus === 'Đã hủy' && pStatus === 'DaHoanTien'
+                    ? 'Đơn đã hoàn tiền cho khách nên không thể khôi phục lại.'
+                    : 'COD được thu khi giao hàng. Khi đơn bị hủy, kho và lượt dùng voucher được hoàn lại.';
+
             const html = `
                 <div class="d-flex justify-content-end mb-3">
                     <button type="button" class="btn btn-outline-dark btn-sm fw-semibold" onclick="printCurrentOrderSlip()">
@@ -405,11 +447,7 @@
                         <div class="col-md-5">
                             <label class="form-label small fw-bold"><i class="bi bi-truck me-1 text-primary"></i>Trạng thái vận đơn:</label>
                             <select id="modalStatusSelect" class="form-select">
-                                <option value="ChoDuyet" ${['ChoDuyet', 'Chờ duyệt', 'Chờ xác nhận'].includes(o.TrangThai) ? 'selected' : ''}>ChoDuyet (Chờ duyệt đơn)</option>
-                                <option value="Đang xử lý" ${['Đang xử lý', 'DangXuLy'].includes(o.TrangThai) ? 'selected' : ''}>Đang xử lý (Đóng gói)</option>
-                                <option value="Đang giao" ${['Đang giao', 'DangGiao'].includes(o.TrangThai) ? 'selected' : ''}>Đang giao hàng</option>
-                                <option value="Đã giao" ${['Đã giao', 'DaGiao'].includes(o.TrangThai) ? 'selected' : ''}>Đã giao</option>
-                                <option value="Đã hủy" ${['Đã hủy', 'DaHuy'].includes(o.TrangThai) ? 'selected' : ''}>Đã hủy (Tự động hoàn kho)</option>
+                                ${statusOptionsHtml}
                             </select>
                         </div>
                         <div class="col-md-4">
@@ -434,7 +472,7 @@
                         </div>
                     </div>
                     <small class="text-muted d-block mt-2">
-                        <i class="bi bi-info-circle me-1"></i>COD được thu khi giao hàng. Khi đơn bị hủy, kho và lượt dùng voucher được hoàn lại.
+                        <i class="bi bi-info-circle me-1"></i>${statusNote}
                     </small>
                 </div>
             `;
