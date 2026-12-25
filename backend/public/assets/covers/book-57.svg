@@ -4,8 +4,8 @@
   <line x1="16" y1="0" x2="16" y2="420" stroke="#ffffff" stroke-opacity="0.14" stroke-width="1" />
   <text x="160" y="64" text-anchor="middle" font-family="Arial, sans-serif" font-size="9.5" font-weight="700" letter-spacing="1.8" fill="#e63946">VĂN HÓA - DU KÝ</text>
   <text x="160" y="88" text-anchor="middle" font-family="Georgia, 'Times New Roman', serif" font-size="12.5" font-style="italic" fill="#f8f5ee" opacity="0.82">Rosie Nguyễn</text>
-  <text x="160" y="175" text-anchor="middle" font-family="Georgia, 'Times New Roman', serif" font-size="25" font-weight="700" fill="#f8f5ee">Ta Ba Lô Trên Đất</text>
-<text x="160" y="209" text-anchor="middle" font-family="Georgia, 'Times New Roman', serif" font-size="25" font-weight="700" fill="#f8f5ee">Á</text>
+  <g stroke="#f8f5ee" stroke-opacity=".82" stroke-width="2" stroke-linejoin="round"><circle cx="213" cy="119" r="22" fill="#e63946" stroke="none"/><path d="M48 211 L106 143 L135 176 L165 129 L250 211Z" fill="#f1faee" fill-opacity=".88"/><path d="M90 163 L106 143 L121 161 M149 151 L165 129 L183 158" fill="none"/><path d="M128 208 V177 L150 159 L172 177 V208 M120 208 H180 M145 208 V186 H155 V208" fill="#e63946"/><path d="M62 205 V178 M56 187 L62 175 L68 187 M230 204 V174 M224 183 L230 171 L236 183" fill="none"/></g><text x="160" y="284" text-anchor="middle" font-family="Georgia, 'Times New Roman', serif" font-size="21" font-weight="700" fill="#f8f5ee">Ta Ba Lô Trên Đất</text>
+<text x="160" y="306" text-anchor="middle" font-family="Georgia, 'Times New Roman', serif" font-size="21" font-weight="700" fill="#f8f5ee">Á</text>
 
     <rect x="0" y="340" width="300" height="80" fill="#f1faee" />
   <rect x="20" y="20" width="260" height="304" fill="none" stroke="#e63946" stroke-opacity="0.55" stroke-width="1.2" />

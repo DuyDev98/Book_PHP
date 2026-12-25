@@ -4,10 +4,10 @@
   <line x1="16" y1="0" x2="16" y2="420" stroke="#ffffff" stroke-opacity="0.14" stroke-width="1" />
   <text x="160" y="64" text-anchor="middle" font-family="Arial, sans-serif" font-size="9.5" font-weight="700" letter-spacing="1.8" fill="#ffba08">KIẾN TRÚC HỆ THỐNG &amp; DEVOPS</text>
   <text x="160" y="88" text-anchor="middle" font-family="Georgia, 'Times New Roman', serif" font-size="12.5" font-style="italic" fill="#f8f9fa" opacity="0.82">Alex Xu</text>
-  <text x="160" y="148" text-anchor="middle" font-family="Georgia, 'Times New Roman', serif" font-size="20" font-weight="700" fill="#f8f9fa">System Design</text>
-<text x="160" y="177" text-anchor="middle" font-family="Georgia, 'Times New Roman', serif" font-size="20" font-weight="700" fill="#f8f9fa">Interview: Thiết</text>
-<text x="160" y="206" text-anchor="middle" font-family="Georgia, 'Times New Roman', serif" font-size="20" font-weight="700" fill="#f8f9fa">Kế Hệ Thống Quy Mô</text>
-<text x="160" y="235" text-anchor="middle" font-family="Georgia, 'Times New Roman', serif" font-size="20" font-weight="700" fill="#f8f9fa">Lớn</text>
+  <g stroke="#f8f9fa" stroke-opacity=".86" stroke-width="2" stroke-linejoin="round"><rect x="77" y="119" width="146" height="91" rx="8" fill="#fb8b24" fill-opacity=".9"/><rect x="87" y="129" width="126" height="68" rx="3" fill="#f8f9fa" fill-opacity=".9" stroke="none"/><path d="M111 153 L99 163 L111 173 M135 153 L147 163 L135 173 M166 175 L181 151" fill="none" stroke="#ffba08" stroke-width="4" stroke-linecap="round"/><path d="M128 210 H172 M139 200 V210 M161 200 V210" fill="none" stroke-width="4"/><circle cx="60" cy="143" r="5" fill="#ffba08" stroke="none"/><circle cx="240" cy="180" r="5" fill="#ffba08" stroke="none"/><path d="M60 148 V171 H76 M224 145 H240 V175" fill="none" stroke="#ffba08"/></g><text x="160" y="250" text-anchor="middle" font-family="Georgia, 'Times New Roman', serif" font-size="18" font-weight="700" fill="#f8f9fa">System Design</text>
+<text x="160" y="272" text-anchor="middle" font-family="Georgia, 'Times New Roman', serif" font-size="18" font-weight="700" fill="#f8f9fa">Interview: Thiết</text>
+<text x="160" y="294" text-anchor="middle" font-family="Georgia, 'Times New Roman', serif" font-size="18" font-weight="700" fill="#f8f9fa">Kế Hệ Thống Quy Mô</text>
+<text x="160" y="316" text-anchor="middle" font-family="Georgia, 'Times New Roman', serif" font-size="18" font-weight="700" fill="#f8f9fa">Lớn</text>
 
     <rect x="276" y="0" width="24" height="420" fill="#fb8b24" opacity="0.88" />
   <line x1="48" y1="108" x2="108" y2="108" stroke="#ffba08" stroke-width="3" />

@@ -4,8 +4,8 @@
   <line x1="16" y1="0" x2="16" y2="420" stroke="#ffffff" stroke-opacity="0.14" stroke-width="1" />
   <text x="160" y="64" text-anchor="middle" font-family="Arial, sans-serif" font-size="9.5" font-weight="700" letter-spacing="1.8" fill="#ffba08">TRUYỆN TRANH - MANGA</text>
   <text x="160" y="88" text-anchor="middle" font-family="Georgia, 'Times New Roman', serif" font-size="12.5" font-style="italic" fill="#f8f9fa" opacity="0.82">Gosho Aoyama</text>
-  <text x="160" y="175" text-anchor="middle" font-family="Georgia, 'Times New Roman', serif" font-size="25" font-weight="700" fill="#f8f9fa">Thám Tử Lừng Danh</text>
-<text x="160" y="209" text-anchor="middle" font-family="Georgia, 'Times New Roman', serif" font-size="25" font-weight="700" fill="#f8f9fa">Conan - Tập 104</text>
+  <g stroke="#f8f9fa" stroke-opacity=".8" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="218" cy="116" r="20" fill="#ffba08" stroke="none"/><path d="M53 210 Q104 154 151 207 T249 199 V226 H53Z" fill="#fb8b24" stroke="none"/><path d="M90 187 Q100 160 110 187 M101 173 V207 M188 183 Q198 151 208 183 M198 168 V202" fill="none"/><path d="M128 153 Q150 137 172 153 V189 Q150 177 128 189Z" fill="#f8f9fa" fill-opacity=".92"/><path d="M150 151 V182" fill="none" stroke="#ffba08"/><circle cx="76" cy="126" r="3" fill="#ffba08" stroke="none"/><path d="M92 119 l4 -8 4 8 8 4 -8 4 -4 8 -4 -8 -8 -4Z" fill="#ffba08" stroke="none"/></g><text x="160" y="284" text-anchor="middle" font-family="Georgia, 'Times New Roman', serif" font-size="21" font-weight="700" fill="#f8f9fa">Thám Tử Lừng Danh</text>
+<text x="160" y="306" text-anchor="middle" font-family="Georgia, 'Times New Roman', serif" font-size="21" font-weight="700" fill="#f8f9fa">Conan - Tập 104</text>
 
     <rect x="276" y="0" width="24" height="420" fill="#fb8b24" opacity="0.88" />
   <line x1="48" y1="108" x2="108" y2="108" stroke="#ffba08" stroke-width="3" />

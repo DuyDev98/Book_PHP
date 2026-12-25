@@ -4,9 +4,9 @@
   <line x1="16" y1="0" x2="16" y2="420" stroke="#ffffff" stroke-opacity="0.14" stroke-width="1" />
   <text x="160" y="64" text-anchor="middle" font-family="Arial, sans-serif" font-size="9.5" font-weight="700" letter-spacing="1.8" fill="#8c3b2b">QUẢN TRỊ - LÃNH ĐẠO</text>
   <text x="160" y="88" text-anchor="middle" font-family="Georgia, 'Times New Roman', serif" font-size="12.5" font-style="italic" fill="#292524" opacity="0.82">Robert C. Martin (Uncle Bob)</text>
-  <text x="160" y="160" text-anchor="middle" font-family="Georgia, 'Times New Roman', serif" font-size="23" font-weight="700" fill="#292524">Trí Tuệ Nhân Tạo</text>
-<text x="160" y="192" text-anchor="middle" font-family="Georgia, 'Times New Roman', serif" font-size="23" font-weight="700" fill="#292524">Trong Kỷ Nguyên</text>
-<text x="160" y="224" text-anchor="middle" font-family="Georgia, 'Times New Roman', serif" font-size="23" font-weight="700" fill="#292524">Mới</text>
+  <g stroke="#fdf8f3" stroke-opacity=".84" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M67 212 Q73 172 105 145 M80 212 Q91 180 119 165 M233 212 Q226 177 198 148 M220 212 Q212 182 188 166" fill="none" stroke="#e6b89c" stroke-width="3"/><path d="M87 177 Q67 178 65 159 Q84 158 93 171 M105 158 Q101 137 119 128 Q128 147 114 161 M215 178 Q236 178 238 158 Q219 158 209 173 M194 158 Q198 137 180 128 Q171 147 185 161" fill="#f4efe6"/><path d="M126 202 V166 Q150 151 174 166 V202 Q150 189 126 202Z" fill="#fdf8f3" fill-opacity=".94"/><path d="M150 164 V194" fill="none" stroke="#e6b89c"/><path d="M150 122 V111 M143 116 H157" fill="none" stroke="#e6b89c" stroke-width="3"/></g><text x="160" y="267" text-anchor="middle" font-family="Georgia, 'Times New Roman', serif" font-size="19" font-weight="700" fill="#292524">Trí Tuệ Nhân Tạo</text>
+<text x="160" y="289" text-anchor="middle" font-family="Georgia, 'Times New Roman', serif" font-size="19" font-weight="700" fill="#292524">Trong Kỷ Nguyên</text>
+<text x="160" y="311" text-anchor="middle" font-family="Georgia, 'Times New Roman', serif" font-size="19" font-weight="700" fill="#292524">Mới</text>
 
     <rect x="0" y="340" width="300" height="80" fill="#8c3b2b" />
   <rect x="20" y="20" width="260" height="304" fill="none" stroke="#8c3b2b" stroke-opacity="0.55" stroke-width="1.2" />
