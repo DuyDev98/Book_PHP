@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="300" height="420" viewBox="0 0 300 420">
+  <defs>
+    <linearGradient id="paper" x2="0" y2="1">
+      <stop stop-color="#f1e8d4"/>
+      <stop offset="1" stop-color="#d8c6a2"/>
+    </linearGradient>
+  </defs>
+  <rect width="300" height="420" fill="url(#paper)"/>
+  <circle cx="218" cy="114" r="48" fill="#e8a65e" opacity=".72"/>
+  <path d="M0 268 Q64 231 133 265 T300 250 V420 H0Z" fill="#c6d0ad"/>
+  <path d="M42 298 H258" stroke="#47685b" stroke-linecap="round" stroke-width="5"/>
+  <rect x="69" y="232" width="35" height="66" rx="5" fill="#73977b"/>
+  <rect x="124" y="198" width="35" height="100" rx="5" fill="#d17c56"/>
+  <rect x="179" y="162" width="35" height="136" rx="5" fill="#47685b"/>
+  <path d="M66 207 L115 181 L151 187 L218 137" fill="none" stroke="#b65d48" stroke-linecap="round" stroke-linejoin="round" stroke-width="7"/>
+  <path d="M199 137 H219 V157" fill="none" stroke="#b65d48" stroke-linecap="round" stroke-linejoin="round" stroke-width="7"/>
+  <circle cx="227" cy="225" r="24" fill="#f6e8c7"/>
+  <path d="M227 208 V242 M234 214 Q227 206 220 214 Q213 221 227 225 Q241 229 234 236 Q227 244 220 236" fill="none" stroke="#9b6548" stroke-linecap="round" stroke-width="3"/>
+  <path d="M47 322 Q97 304 147 324 T255 317" fill="none" stroke="#fff4dd" stroke-linecap="round" stroke-width="4" opacity=".8"/>
+</svg>

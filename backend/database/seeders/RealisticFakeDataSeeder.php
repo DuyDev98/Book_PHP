@@ -16,31 +16,13 @@ use App\Models\Sach;
 use App\Models\TacGia;
 use App\Models\User;
 use App\Models\YeuThich;
+use App\Support\BookCoverMockup;
 use Carbon\Carbon;
 use Illuminate\Database\Seeder;
-use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Hash;
 
 class RealisticFakeDataSeeder extends Seeder
 {
-    /**
-     * Bảng màu bìa sách theo phong cách xuất bản Nhã Nam / Penguin Classics / Bloomsbury
-     */
-    private array $palettes = [
-        ['bg' => '#1b4332', 'band' => '#d8f3dc', 'ink' => '#f8f5ee', 'accent' => '#d4a373'],
-        ['bg' => '#f4efe6', 'band' => '#1b4332', 'ink' => '#1c1917', 'accent' => '#b83227'],
-        ['bg' => '#2b2d42', 'band' => '#edf2f4', 'ink' => '#f8f5ee', 'accent' => '#e07a5f'],
-        ['bg' => '#6b2737', 'band' => '#f4efe6', 'ink' => '#fdf8f3', 'accent' => '#e6b89c'],
-        ['bg' => '#3d405b', 'band' => '#f2cc8f', 'ink' => '#f8f5ee', 'accent' => '#e07a5f'],
-        ['bg' => '#ede6d6', 'band' => '#8c3b2b', 'ink' => '#292524', 'accent' => '#8c3b2b'],
-        ['bg' => '#283618', 'band' => '#fefae0', 'ink' => '#fefae0', 'accent' => '#dda15e'],
-        ['bg' => '#4a3f35', 'band' => '#e9dcc9', 'ink' => '#f8f5ee', 'accent' => '#d4a373'],
-        ['bg' => '#f0ebe3', 'band' => '#264653', 'ink' => '#1c1917', 'accent' => '#2a9d8f'],
-        ['bg' => '#1d3557', 'band' => '#f1faee', 'ink' => '#f8f5ee', 'accent' => '#e63946'],
-        ['bg' => '#3c2a21', 'band' => '#e5e5cb', 'ink' => '#fdfaf6', 'accent' => '#d5cea3'],
-        ['bg' => '#0f4c5c', 'band' => '#fb8b24', 'ink' => '#f8f9fa', 'accent' => '#ffba08'],
-    ];
-
     public function run(): void
     {
         // ================= 1. HỆ THỐNG DANH MỤC ĐA CẤP CHUẨN NHÀ SÁCH =================
@@ -224,33 +206,23 @@ class RealisticFakeDataSeeder extends Seeder
             }
         }
 
-        // ================= 5. TẠO BÌA SÁCH EDITORIAL SVG CHO SÁCH CHƯA CÓ ẢNH RIÊNG =================
-        $frontendCoversDir = base_path('../frontend/assets/covers');
-        $publicCoversDir = public_path('assets/covers');
-        File::ensureDirectoryExists($frontendCoversDir);
-        File::ensureDirectoryExists($publicCoversDir);
-
-        $allBooks = Sach::with(['tacGia', 'nhaXuatBan', 'danhMuc'])->orderBy('MaSach')->get();
+        // ================= 5. GÁN BÌA MOCKUP TĨNH CHO SÁCH CHƯA CÓ ẢNH RIÊNG =================
+        $allBooks = Sach::with('danhMuc')->orderBy('MaSach')->get();
         $fixedCovers = 0;
 
         foreach ($allBooks as $book) {
-            $anhBia = (string) $book->AnhBia;
-            $needsCover = empty($anhBia)
-                || str_starts_with($anhBia, 'images/')
-                || str_starts_with($anhBia, '/images/')
-                || preg_match('~(?:^|/)assets/covers/book-\d+\.svg$~i', $anhBia);
-
-            if ($needsCover) {
-                $fileName = "book-{$book->MaSach}.svg";
-                $svg = $this->generateEditorialCoverSvg($book);
-
-                File::put("{$frontendCoversDir}/{$fileName}", $svg);
-                File::put("{$publicCoversDir}/{$fileName}", $svg);
-
-                $book->AnhBia = "/assets/covers/{$fileName}";
-                $book->save();
-                $fixedCovers++;
+            if (! BookCoverMockup::shouldBackfill($book->AnhBia)) {
+                continue;
             }
+
+            $mockupPath = BookCoverMockup::pathForCategory($book->danhMuc?->TenDanhMuc);
+            if ($book->AnhBia === $mockupPath) {
+                continue;
+            }
+
+            $book->AnhBia = $mockupPath;
+            $book->save();
+            $fixedCovers++;
         }
 
         // ================= 6. KHÁCH HÀNG VIỆT NAM TỰ NHIÊN (20 KHÁCH HÀNG MỚI -> TỔNG ~26 KHÁCH) =================
@@ -626,7 +598,7 @@ class RealisticFakeDataSeeder extends Seeder
         }
 
         $this->command?->info(sprintf(
-            'Hoan tat nap du lieu thuc te: %d sach (%d bia SVG moi), %d khach hang, %d don hang, %d danh gia, %d voucher!',
+            'Hoan tat nap du lieu thuc te: %d sach (%d mockup bia cap nhat), %d khach hang, %d don hang, %d danh gia, %d voucher!',
             Sach::count(),
             $fixedCovers,
             KhachHang::count(),
@@ -634,193 +606,5 @@ class RealisticFakeDataSeeder extends Seeder
             BinhLuan::count(),
             MaGiamGia::count()
         ));
-    }
-
-    /**
-     * Sinh bìa sách SVG phong cách xuất bản cổ điển (Nhã Nam / Penguin / Bloomsbury)
-     */
-    private function generateEditorialCoverSvg(Sach $book): string
-    {
-        $palette = $this->palettes[$book->MaSach % count($this->palettes)];
-        $bg = $palette['bg'];
-        $band = $palette['band'];
-        $ink = $palette['ink'];
-        $accent = $palette['accent'];
-
-        $titleLines = $this->wrapText((string) $book->TenSach, 18, 4);
-        $author = htmlspecialchars($book->tacGia ? $book->tacGia->TenTG : 'Nhiều tác giả', ENT_XML1 | ENT_QUOTES, 'UTF-8');
-        $publisher = htmlspecialchars($book->nhaXuatBan ? $book->nhaXuatBan->TenNXB : 'BOOKSTORE', ENT_XML1 | ENT_QUOTES, 'UTF-8');
-        $categoryName = $book->danhMuc?->TenDanhMuc ?? 'SÁCH CHỌN LỌC';
-        $category = htmlspecialchars(mb_strtoupper($categoryName, 'UTF-8'), ENT_XML1 | ENT_QUOTES, 'UTF-8');
-
-        $titleYStart = count($titleLines) <= 2 ? 284 : (count($titleLines) === 3 ? 267 : 250);
-        $fontSize = count($titleLines) <= 2 ? 21 : (count($titleLines) === 3 ? 19 : 18);
-        $lineHeight = 22;
-
-        $titleTspans = '';
-        foreach ($titleLines as $i => $line) {
-            $safeLine = htmlspecialchars($line, ENT_XML1 | ENT_QUOTES, 'UTF-8');
-            $y = $titleYStart + ($i * $lineHeight);
-            $titleTspans .= "<text x=\"160\" y=\"{$y}\" text-anchor=\"middle\" font-family=\"Georgia, 'Times New Roman', serif\" font-size=\"{$fontSize}\" font-weight=\"700\" fill=\"{$ink}\">{$safeLine}</text>\n";
-        }
-
-        $styleVariant = $book->MaSach % 3;
-        if ($styleVariant === 0) {
-            $decor = <<<SVG
-  <rect x="0" y="340" width="300" height="80" fill="{$band}" />
-  <rect x="20" y="20" width="260" height="304" fill="none" stroke="{$accent}" stroke-opacity="0.55" stroke-width="1.2" />
-  <line x1="115" y1="108" x2="205" y2="108" stroke="{$accent}" stroke-width="2" />
-  <text x="160" y="374" text-anchor="middle" font-family="Arial, sans-serif" font-size="11" font-weight="700" letter-spacing="1.4" fill="{$bg}">{$publisher}</text>
-  <text x="160" y="394" text-anchor="middle" font-family="Georgia, serif" font-size="11" font-style="italic" fill="{$bg}" opacity="0.75">Ấn bản tuyển chọn</text>
-SVG;
-        } elseif ($styleVariant === 1) {
-            $decor = <<<SVG
-  <rect x="18" y="18" width="264" height="384" fill="none" stroke="{$accent}" stroke-opacity="0.45" stroke-width="1" />
-  <rect x="24" y="24" width="252" height="372" fill="none" stroke="{$band}" stroke-opacity="0.35" stroke-width="1" />
-  <circle cx="160" cy="336" r="24" fill="none" stroke="{$accent}" stroke-width="1.5" opacity="0.7" />
-  <circle cx="160" cy="336" r="10" fill="{$accent}" opacity="0.55" />
-  <text x="160" y="384" text-anchor="middle" font-family="Arial, sans-serif" font-size="10.5" font-weight="700" letter-spacing="1.6" fill="{$ink}" opacity="0.75">{$publisher}</text>
-SVG;
-        } else {
-            $decor = <<<SVG
-  <rect x="276" y="0" width="24" height="420" fill="{$band}" opacity="0.88" />
-  <line x1="48" y1="108" x2="108" y2="108" stroke="{$accent}" stroke-width="3" />
-  <line x1="48" y1="348" x2="250" y2="348" stroke="{$accent}" stroke-width="1" opacity="0.5" />
-  <text x="150" y="380" text-anchor="middle" font-family="Arial, sans-serif" font-size="10.5" font-weight="700" letter-spacing="1.5" fill="{$ink}" opacity="0.75">{$publisher}</text>
-SVG;
-        }
-
-        $illustration = $this->generateCoverIllustration($categoryName, $accent, $band, $ink);
-
-        return <<<SVG
-<svg xmlns="http://www.w3.org/2000/svg" width="300" height="420" viewBox="0 0 300 420">
-  <rect width="300" height="420" fill="{$bg}" />
-  <rect x="0" y="0" width="16" height="420" fill="#000000" fill-opacity="0.18" />
-  <line x1="16" y1="0" x2="16" y2="420" stroke="#ffffff" stroke-opacity="0.14" stroke-width="1" />
-  <text x="160" y="64" text-anchor="middle" font-family="Arial, sans-serif" font-size="9.5" font-weight="700" letter-spacing="1.8" fill="{$accent}">{$category}</text>
-  <text x="160" y="88" text-anchor="middle" font-family="Georgia, 'Times New Roman', serif" font-size="12.5" font-style="italic" fill="{$ink}" opacity="0.82">{$author}</text>
-  {$illustration}
-  {$titleTspans}
-  {$decor}
-</svg>
-SVG;
-    }
-
-    private function generateCoverIllustration(string $category, string $accent, string $band, string $ink): string
-    {
-        $category = mb_strtolower($category, 'UTF-8');
-
-        if (str_contains($category, 'thiếu nhi') || str_contains($category, 'manga')) {
-            return <<<SVG
-  <g stroke="{$ink}" stroke-opacity=".8" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-    <circle cx="218" cy="116" r="20" fill="{$accent}" stroke="none"/>
-    <path d="M53 210 Q104 154 151 207 T249 199 V226 H53Z" fill="{$band}" stroke="none"/>
-    <path d="M90 187 Q100 160 110 187 M101 173 V207 M188 183 Q198 151 208 183 M198 168 V202" fill="none"/>
-    <path d="M128 153 Q150 137 172 153 V189 Q150 177 128 189Z" fill="{$ink}" fill-opacity=".92"/>
-    <path d="M150 151 V182" fill="none" stroke="{$accent}"/>
-    <circle cx="76" cy="126" r="3" fill="{$accent}" stroke="none"/>
-    <path d="M92 119 l4 -8 4 8 8 4 -8 4 -4 8 -4 -8 -8 -4Z" fill="{$accent}" stroke="none"/>
-  </g>
-SVG;
-        }
-
-        if (str_contains($category, 'lịch sử') || str_contains($category, 'du ký') || str_contains($category, 'văn hóa')) {
-            return <<<SVG
-  <g stroke="{$ink}" stroke-opacity=".82" stroke-width="2" stroke-linejoin="round">
-    <circle cx="213" cy="119" r="22" fill="{$accent}" stroke="none"/>
-    <path d="M48 211 L106 143 L135 176 L165 129 L250 211Z" fill="{$band}" fill-opacity=".88"/>
-    <path d="M90 163 L106 143 L121 161 M149 151 L165 129 L183 158" fill="none"/>
-    <path d="M128 208 V177 L150 159 L172 177 V208 M120 208 H180 M145 208 V186 H155 V208" fill="{$accent}"/>
-    <path d="M62 205 V178 M56 187 L62 175 L68 187 M230 204 V174 M224 183 L230 171 L236 183" fill="none"/>
-  </g>
-SVG;
-        }
-
-        if (str_contains($category, 'khoa học') || str_contains($category, 'ai &') || str_contains($category, 'tâm lý') || str_contains($category, 'vũ trụ')) {
-            return <<<SVG
-  <g stroke="{$ink}" stroke-opacity=".84" stroke-width="2">
-    <circle cx="150" cy="166" r="42" fill="{$band}" fill-opacity=".88"/>
-    <circle cx="150" cy="166" r="19" fill="{$accent}" stroke="none"/>
-    <ellipse cx="150" cy="166" rx="76" ry="28" fill="none" stroke="{$accent}" stroke-width="3" transform="rotate(-22 150 166)"/>
-    <circle cx="219" cy="138" r="7" fill="{$ink}" stroke="none"/>
-    <circle cx="82" cy="187" r="4" fill="{$accent}" stroke="none"/>
-    <path d="M62 119 l4 -8 4 8 8 4 -8 4 -4 8 -4 -8 -8 -4Z M227 194 l3 -6 3 6 6 3 -6 3 -3 6 -3 -6 -6 -3Z" fill="{$ink}" stroke="none"/>
-  </g>
-SVG;
-        }
-
-        if (str_contains($category, 'lập trình') || str_contains($category, 'công nghệ') || str_contains($category, 'devops')) {
-            return <<<SVG
-  <g stroke="{$ink}" stroke-opacity=".86" stroke-width="2" stroke-linejoin="round">
-    <rect x="77" y="119" width="146" height="91" rx="8" fill="{$band}" fill-opacity=".9"/>
-    <rect x="87" y="129" width="126" height="68" rx="3" fill="{$ink}" fill-opacity=".9" stroke="none"/>
-    <path d="M111 153 L99 163 L111 173 M135 153 L147 163 L135 173 M166 175 L181 151" fill="none" stroke="{$accent}" stroke-width="4" stroke-linecap="round"/>
-    <path d="M128 210 H172 M139 200 V210 M161 200 V210" fill="none" stroke-width="4"/>
-    <circle cx="60" cy="143" r="5" fill="{$accent}" stroke="none"/>
-    <circle cx="240" cy="180" r="5" fill="{$accent}" stroke="none"/>
-    <path d="M60 148 V171 H76 M224 145 H240 V175" fill="none" stroke="{$accent}"/>
-  </g>
-SVG;
-        }
-
-        if (str_contains($category, 'kinh tế') || str_contains($category, 'tài chính') || str_contains($category, 'khởi nghiệp') || str_contains($category, 'marketing')) {
-            return <<<SVG
-  <g stroke="{$ink}" stroke-opacity=".84" stroke-width="2" stroke-linejoin="round">
-    <path d="M69 210 H235" fill="none"/>
-    <rect x="83" y="177" width="27" height="33" rx="3" fill="{$band}"/>
-    <rect x="125" y="155" width="27" height="55" rx="3" fill="{$accent}"/>
-    <rect x="167" y="132" width="27" height="78" rx="3" fill="{$band}"/>
-    <path d="M79 157 L121 141 L151 148 L202 116 M183 115 H203 V135" fill="none" stroke="{$accent}" stroke-width="4" stroke-linecap="round"/>
-    <circle cx="218" cy="178" r="19" fill="{$ink}" fill-opacity=".92"/>
-    <path d="M218 164 V192 M224 169 Q218 162 212 169 Q207 176 219 179 Q231 182 224 189 Q218 195 211 189" fill="none" stroke="{$accent}" stroke-width="2"/>
-  </g>
-SVG;
-        }
-
-        return <<<SVG
-  <g stroke="{$ink}" stroke-opacity=".84" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-    <path d="M67 212 Q73 172 105 145 M80 212 Q91 180 119 165 M233 212 Q226 177 198 148 M220 212 Q212 182 188 166" fill="none" stroke="{$accent}" stroke-width="3"/>
-    <path d="M87 177 Q67 178 65 159 Q84 158 93 171 M105 158 Q101 137 119 128 Q128 147 114 161 M215 178 Q236 178 238 158 Q219 158 209 173 M194 158 Q198 137 180 128 Q171 147 185 161" fill="{$band}"/>
-    <path d="M126 202 V166 Q150 151 174 166 V202 Q150 189 126 202Z" fill="{$ink}" fill-opacity=".94"/>
-    <path d="M150 164 V194" fill="none" stroke="{$accent}"/>
-    <path d="M150 122 V111 M143 116 H157" fill="none" stroke="{$accent}" stroke-width="3"/>
-  </g>
-SVG;
-    }
-
-    private function wrapText(string $text, int $maxCharsPerLine, int $maxLines): array
-    {
-        $words = preg_split('/\s+/u', trim($text)) ?: [];
-        $lines = [];
-        $current = '';
-
-        foreach ($words as $word) {
-            $candidate = $current === '' ? $word : "{$current} {$word}";
-            if (mb_strlen($candidate, 'UTF-8') <= $maxCharsPerLine) {
-                $current = $candidate;
-            } else {
-                if ($current !== '') {
-                    $lines[] = $current;
-                }
-                if (count($lines) >= $maxLines - 1) {
-                    $current = $word;
-                    break;
-                }
-                $current = $word;
-            }
-        }
-
-        if ($current !== '' && count($lines) < $maxLines) {
-            $lines[] = $current;
-        }
-
-        if (count($lines) === $maxLines) {
-            $last = $lines[$maxLines - 1];
-            if (mb_strlen($last, 'UTF-8') > $maxCharsPerLine) {
-                $lines[$maxLines - 1] = mb_substr($last, 0, $maxCharsPerLine - 1, 'UTF-8').'…';
-            }
-        }
-
-        return empty($lines) ? ['Sách Chọn Lọc'] : $lines;
     }
 }

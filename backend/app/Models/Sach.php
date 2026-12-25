@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Support\BookCoverMockup;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 
@@ -126,7 +127,9 @@ class Sach extends Model
         $cover = trim((string) $this->AnhBia);
 
         if ($cover === '') {
-            return $fallback;
+            $category = $this->relationLoaded('danhMuc') ? $this->danhMuc?->TenDanhMuc : null;
+
+            return asset(BookCoverMockup::pathForCategory($category));
         }
 
         if (preg_match('/^https?:\\/\\//i', $cover)) {
@@ -140,6 +143,11 @@ class Sach extends Model
         }
 
         return asset(ltrim($cover, '/'));
+    }
+
+    public function getUsesCoverMockupAttribute(): bool
+    {
+        return trim((string) $this->AnhBia) === '' || BookCoverMockup::isMockupPath($this->AnhBia);
     }
 
     /**

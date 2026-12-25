@@ -21,8 +21,8 @@
         <div class="row g-4">
             <!-- Cột Trái: Ảnh bìa sách -->
             <div class="col-md-5 col-lg-4 text-center">
-                <div class="position-relative d-inline-block shadow rounded-3 overflow-hidden">
-                    <img src="{{ $book->anh_bia_url }}" alt="{{ $book->TenSach }}" class="img-fluid" style="max-height: 420px; object-fit: cover;">
+                <div class="position-relative d-inline-block">
+                    @include('client.partials.book-cover', ['book' => $book, 'height' => 420, 'variantClass' => 'book-cover-frame--detail shadow rounded-3'])
                     @if($book->PhanTramGiamGia > 0)
                         <span class="badge bg-danger position-absolute top-0 start-0 m-3 px-3 py-2 fs-6">
                             -{{ $book->PhanTramGiamGia }}% GIẢM
@@ -191,7 +191,7 @@
                 @foreach($relatedBooks as $rel)
                     <div class="col-6 col-md-3">
                         <div class="card book-card shadow-sm h-100">
-                            <img src="{{ $rel->anh_bia_url }}" class="card-img-top book-cover" alt="{{ $rel->TenSach }}" style="height: 200px; object-fit: cover;">
+                            @include('client.partials.book-cover', ['book' => $rel, 'height' => 200])
                             <div class="card-body p-3">
                                 <h6 class="fw-bold text-dark text-truncate-2 mb-2">
                                     <a href="{{ route('books.show', $rel->MaSach) }}" class="text-dark text-decoration-none">

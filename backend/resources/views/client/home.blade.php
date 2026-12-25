@@ -63,7 +63,7 @@
                         <div class="col-6 col-md-4 col-lg-3">
                             <div class="card book-card shadow-sm">
                                 <div class="position-relative">
-                                    <img src="{{ $book->anh_bia_url }}" data-fallback="{{ asset('assets/covers/book-placeholder.svg') }}" onerror="this.onerror=null;this.src=this.dataset.fallback;" class="card-img-top book-cover" alt="{{ $book->TenSach }}" style="height: 260px; object-fit: cover;">
+                                    @include('client.partials.book-cover', ['book' => $book, 'height' => 260])
                                     @if($book->PhanTramGiamGia > 0)
                                         <span class="badge bg-danger position-absolute top-0 start-0 m-2 px-2 py-1 fs-6">
                                             -{{ $book->PhanTramGiamGia }}%
@@ -131,7 +131,7 @@
                     <div class="col-6 col-md-4 col-lg-3">
                         <div class="card book-card shadow-sm">
                             <div class="position-relative">
-                                <img src="{{ $book->anh_bia_url }}" data-fallback="{{ asset('assets/covers/book-placeholder.svg') }}" onerror="this.onerror=null;this.src=this.dataset.fallback;" class="card-img-top book-cover" alt="{{ $book->TenSach }}" style="height: 260px; object-fit: cover;">
+                                @include('client.partials.book-cover', ['book' => $book, 'height' => 260])
                                 <span class="badge bg-success position-absolute top-0 end-0 m-2">Mới</span>
                             </div>
                             <div class="card-body d-flex flex-column justify-content-between p-3">

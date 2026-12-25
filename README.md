@@ -150,6 +150,7 @@ docker compose logs -f cloudflared
    - Vào **Render → New → Blueprint**, chọn repo `DuyDev98/Book_PHP` (Render tự đọc [render.yaml](file:///A:/bookPHP/render.yaml)).
    - Điền các biến môi trường còn thiếu: `APP_KEY` (lấy bằng `php artisan key:generate --show`), `APP_URL`, thông tin `DB_*` từ TiDB Cloud, và `CLOUDINARY_*` (khuyến nghị để ảnh upload không mất khi container ngủ/restart).
    - Lưu ý: Render Free sẽ tự ngủ sau 15 phút không có truy cập; lần mở đầu tiên đợi khoảng 30–60 giây.
+   - Sau khi deploy mockup bìa, chạy `php artisan books:backfill-cover-mockups --dry-run` rồi `php artisan books:backfill-cover-mockups` trong backend production để cập nhật các bìa mẫu cũ. URL ảnh tùy chỉnh được giữ nguyên; thêm `--all` chỉ khi muốn thay cả những ảnh đó.
 3. **Frontend — Cloudflare Workers Static Assets (Free `*.workers.dev`):**
    - Dự án đã có sẵn [wrangler.jsonc](file:///A:/bookPHP/wrangler.jsonc) trỏ vào `./frontend`.
    - Cấu hình **GitHub Secrets** (`Settings → Secrets and variables → Actions`) để CI/CD tự động deploy khi push lên `main`:

@@ -1,0 +1,30 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="300" height="420" viewBox="0 0 300 420">
+  <defs>
+    <linearGradient id="bg" x2="0" y2="1">
+      <stop stop-color="#153c35"/>
+      <stop offset="1" stop-color="#34745c"/>
+    </linearGradient>
+    <radialGradient id="sun">
+      <stop stop-color="#f8d99a"/>
+      <stop offset="1" stop-color="#dc9562"/>
+    </radialGradient>
+  </defs>
+  <rect width="300" height="420" fill="url(#bg)"/>
+  <circle cx="224" cy="111" r="52" fill="url(#sun)" opacity=".92"/>
+  <path d="M0 279 Q74 232 144 274 T300 258 V420 H0Z" fill="#204d44"/>
+  <path d="M0 316 Q87 276 166 321 T300 298 V420 H0Z" fill="#2a6250"/>
+  <g fill="none" stroke="#c7d7ac" stroke-linecap="round" stroke-width="5" opacity=".8">
+    <path d="M57 281 Q68 213 119 173 M81 281 Q91 227 131 203 M242 276 Q226 218 185 178 M220 279 Q210 229 173 204"/>
+  </g>
+  <g fill="#e2c986">
+    <path d="M94 221 Q66 229 66 202 Q91 197 101 215Z"/>
+    <path d="M112 192 Q101 164 126 151 Q140 177 121 198Z"/>
+    <path d="M203 220 Q231 228 232 201 Q207 197 196 214Z"/>
+    <path d="M185 193 Q196 165 171 151 Q158 177 177 198Z"/>
+  </g>
+  <path d="M98 272 V228 Q135 207 150 232 Q165 207 202 228 V272 Q165 250 150 270 Q135 250 98 272Z" fill="#f3e7c7"/>
+  <path d="M150 232 V268 M110 238 Q130 231 141 240 M110 250 Q130 243 141 252 M190 238 Q170 231 159 240 M190 250 Q170 243 159 252" fill="none" stroke="#64836a" stroke-linecap="round" stroke-width="3"/>
+  <circle cx="71" cy="117" r="3" fill="#f4e3b2"/>
+  <circle cx="116" cy="91" r="2" fill="#f4e3b2"/>
+  <circle cx="269" cy="185" r="3" fill="#f4e3b2"/>
+</svg>

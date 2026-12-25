@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="300" height="420" viewBox="0 0 300 420">
+  <defs>
+    <linearGradient id="sky" x2="0" y2="1">
+      <stop stop-color="#75c8e8"/>
+      <stop offset="1" stop-color="#e4f2c5"/>
+    </linearGradient>
+  </defs>
+  <rect width="300" height="420" fill="url(#sky)"/>
+  <circle cx="224" cy="103" r="38" fill="#ffd36f"/>
+  <g fill="#fff9e9">
+    <circle cx="78" cy="119" r="19"/><circle cx="99" cy="111" r="25"/><circle cx="122" cy="122" r="17"/>
+    <rect x="73" y="120" width="53" height="19" rx="9"/>
+  </g>
+  <path d="M0 258 Q72 208 145 252 T300 224 V420 H0Z" fill="#81bd79"/>
+  <path d="M0 299 Q79 249 162 290 T300 261 V420 H0Z" fill="#4b9d73"/>
+  <g stroke="#367b61" stroke-linecap="round" stroke-width="5">
+    <path d="M66 261 V195 M57 221 L45 206 M73 229 L87 211"/>
+    <path d="M237 254 V185 M228 211 L216 197 M244 217 L258 199"/>
+  </g>
+  <g fill="#f8e6a8">
+    <circle cx="64" cy="190" r="18"/><circle cx="48" cy="202" r="13"/><circle cx="79" cy="205" r="13"/>
+    <circle cx="237" cy="179" r="18"/><circle cx="221" cy="192" r="13"/><circle cx="252" cy="194" r="13"/>
+  </g>
+  <path d="M84 294 V250 Q121 230 150 255 Q179 230 216 250 V294 Q180 273 150 293 Q120 273 84 294Z" fill="#fff6dc"/>
+  <path d="M150 255 V291 M98 260 Q121 251 139 264 M98 273 Q121 264 139 277 M202 260 Q179 251 161 264 M202 273 Q179 264 161 277" fill="none" stroke="#69a78b" stroke-linecap="round" stroke-width="3"/>
+  <path d="M53 156 l5 -11 5 11 11 5 -11 5 -5 11 -5 -11 -11 -5Z M178 167 l4 -8 4 8 8 4 -8 4 -4 8 -4 -8 -8 -4Z" fill="#fff9e9"/>
+</svg>

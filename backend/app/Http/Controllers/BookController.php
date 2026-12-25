@@ -113,7 +113,8 @@ class BookController extends Controller
             ->get();
 
         // Sách tương tự cùng danh mục
-        $relatedBooks = Sach::where('MaDanhMuc', $book->MaDanhMuc)
+        $relatedBooks = Sach::with('tacGia')
+            ->where('MaDanhMuc', $book->MaDanhMuc)
             ->where('MaSach', '!=', $book->MaSach)
             ->take(4)
             ->get();

@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="300" height="420" viewBox="0 0 300 420">
+  <defs>
+    <linearGradient id="dawn" x2="0" y2="1">
+      <stop stop-color="#e9b27e"/>
+      <stop offset=".58" stop-color="#f2d5a5"/>
+      <stop offset="1" stop-color="#8ba89a"/>
+    </linearGradient>
+  </defs>
+  <rect width="300" height="420" fill="url(#dawn)"/>
+  <circle cx="213" cy="111" r="42" fill="#d97855" opacity=".9"/>
+  <path d="M0 260 L70 153 L119 226 L168 139 L300 270 V420 H0Z" fill="#607e76"/>
+  <path d="M0 295 L88 205 L142 263 L202 182 L300 295 V420 H0Z" fill="#3f665e"/>
+  <path d="M0 319 Q86 289 158 318 T300 302 V420 H0Z" fill="#294f4a"/>
+  <path d="M97 288 V228 L150 181 L203 228 V288Z" fill="#ead1a2"/>
+  <path d="M84 231 L150 168 L216 231 L203 239 L150 189 L97 239Z" fill="#a9503f"/>
+  <path d="M123 288 V250 Q150 226 177 250 V288Z" fill="#486b61"/>
+  <path d="M136 250 Q150 231 164 250" fill="none" stroke="#f1dfb8" stroke-width="5"/>
+  <g fill="#e9cf9e">
+    <rect x="107" y="243" width="8" height="26" rx="4"/>
+    <rect x="185" y="243" width="8" height="26" rx="4"/>
+  </g>
+  <path d="M45 311 Q72 290 97 311 M202 318 Q234 291 266 313" fill="none" stroke="#d0bd8e" stroke-linecap="round" stroke-width="4" opacity=".75"/>
+</svg>
