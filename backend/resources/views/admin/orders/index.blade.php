@@ -13,10 +13,10 @@
             <select name="status" class="form-select form-select-sm" style="width: 180px;">
                 <option value="">-- Tất cả trạng thái --</option>
                 <option value="ChoDuyet" {{ request('status') == 'ChoDuyet' ? 'selected' : '' }}>Chờ duyệt</option>
-                <option value="DangXuLy" {{ request('status') == 'DangXuLy' ? 'selected' : '' }}>Đang xử lý</option>
-                <option value="DangGiao" {{ request('status') == 'DangGiao' ? 'selected' : '' }}>Đang giao hàng</option>
-                <option value="Đã giao" {{ request('status') == 'Đã giao' ? 'selected' : '' }}>Đã giao thành công</option>
-                <option value="Đã hủy" {{ request('status') == 'Đã hủy' ? 'selected' : '' }}>Đã hủy (Đã hoàn kho)</option>
+                <option value="Đang xử lý" {{ in_array(request('status'), ['Đang xử lý', 'DangXuLy']) ? 'selected' : '' }}>Đang xử lý</option>
+                <option value="Đang giao" {{ in_array(request('status'), ['Đang giao', 'DangGiao']) ? 'selected' : '' }}>Đang giao hàng</option>
+                <option value="Đã giao" {{ in_array(request('status'), ['Đã giao', 'DaGiao']) ? 'selected' : '' }}>Đã giao thành công</option>
+                <option value="Đã hủy" {{ in_array(request('status'), ['Đã hủy', 'DaHuy']) ? 'selected' : '' }}>Đã hủy (Đã hoàn kho)</option>
             </select>
 
             <button type="submit" class="btn btn-outline-primary btn-sm rounded-pill">
@@ -56,9 +56,11 @@
                             <td>{{ \Carbon\Carbon::parse($o->NgayDat)->format('d/m/Y H:i') }}</td>
                             <td class="fw-bold text-danger">{{ number_format($o->TongTien, 0, ',', '.') }} đ</td>
                             <td>
-                                @if(in_array($o->TrangThai, ['ChoDuyet']))
+                                @if(in_array($o->TrangThai, ['ChoDuyet', 'Chờ duyệt', 'Chờ xác nhận']))
                                     <span class="badge bg-warning text-dark"><i class="fa-solid fa-hourglass-half me-1"></i>Chờ duyệt</span>
-                                @elseif(in_array($o->TrangThai, ['DangXuLy', 'DangGiao']))
+                                @elseif(in_array($o->TrangThai, ['Đang xử lý', 'DangXuLy']))
+                                    <span class="badge bg-info text-dark"><i class="fa-solid fa-box me-1"></i>Đang xử lý</span>
+                                @elseif(in_array($o->TrangThai, ['Đang giao', 'DangGiao']))
                                     <span class="badge bg-primary"><i class="fa-solid fa-truck me-1"></i>Đang giao</span>
                                 @elseif(in_array($o->TrangThai, ['Đã giao', 'DaGiao']))
                                     <span class="badge bg-success"><i class="fa-solid fa-check me-1"></i>Đã giao</span>
@@ -69,19 +71,30 @@
                                 @endif
                             </td>
                             <td>
-                                <form action="{{ route('admin.orders.status', $o->MaDH) }}" method="POST" class="d-flex align-items-center gap-1">
-                                    @csrf
-                                    <select name="trang_thai" class="form-select form-select-sm" style="width: 140px;">
-                                        <option value="ChoDuyet" {{ in_array($o->TrangThai, ['ChoDuyet']) ? 'selected' : '' }}>Chờ duyệt</option>
-                                        <option value="DangXuLy" {{ in_array($o->TrangThai, ['DangXuLy']) ? 'selected' : '' }}>Đang xử lý</option>
-                                        <option value="DangGiao" {{ in_array($o->TrangThai, ['DangGiao']) ? 'selected' : '' }}>Đang giao</option>
-                                        <option value="Đã giao" {{ in_array($o->TrangThai, ['Đã giao', 'DaGiao']) ? 'selected' : '' }}>Đã giao</option>
-                                        <option value="Đã hủy" {{ in_array($o->TrangThai, ['Đã hủy', 'DaHuy']) ? 'selected' : '' }}>Đã hủy</option>
-                                    </select>
-                                    <button type="submit" class="btn btn-outline-success btn-sm py-1 px-2" title="Cập nhật">
-                                        <i class="fa-solid fa-check"></i>
-                                    </button>
-                                </form>
+                                @if(in_array($o->TrangThai, ['Đã giao', 'DaGiao']))
+                                    <div class="d-flex align-items-center gap-1">
+                                        <select class="form-select form-select-sm" style="width: 140px;" disabled>
+                                            <option selected>Đã giao</option>
+                                        </select>
+                                        <span class="badge bg-success-subtle text-success border border-success-subtle py-1 px-2" title="Đã khóa trạng thái">
+                                            <i class="fa-solid fa-lock"></i>
+                                        </span>
+                                    </div>
+                                @else
+                                    <form action="{{ route('admin.orders.status', $o->MaDH) }}" method="POST" class="d-flex align-items-center gap-1">
+                                        @csrf
+                                        <select name="trang_thai" class="form-select form-select-sm" style="width: 140px;">
+                                            <option value="ChoDuyet" {{ in_array($o->TrangThai, ['ChoDuyet', 'Chờ duyệt', 'Chờ xác nhận']) ? 'selected' : '' }}>Chờ duyệt</option>
+                                            <option value="Đang xử lý" {{ in_array($o->TrangThai, ['Đang xử lý', 'DangXuLy']) ? 'selected' : '' }}>Đang xử lý</option>
+                                            <option value="Đang giao" {{ in_array($o->TrangThai, ['Đang giao', 'DangGiao']) ? 'selected' : '' }}>Đang giao</option>
+                                            <option value="Đã giao" {{ in_array($o->TrangThai, ['Đã giao', 'DaGiao']) ? 'selected' : '' }}>Đã giao</option>
+                                            <option value="Đã hủy" {{ in_array($o->TrangThai, ['Đã hủy', 'DaHuy']) ? 'selected' : '' }}>Đã hủy</option>
+                                        </select>
+                                        <button type="submit" class="btn btn-outline-success btn-sm py-1 px-2" title="Cập nhật">
+                                            <i class="fa-solid fa-check"></i>
+                                        </button>
+                                    </form>
+                                @endif
                             </td>
                             <td class="text-end">
                                 <a href="{{ route('admin.orders.show', $o->MaDH) }}" class="btn btn-outline-primary btn-sm rounded-pill">

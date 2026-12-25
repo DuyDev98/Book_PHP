@@ -14,21 +14,34 @@
         </div>
 
         <div class="d-flex align-items-center gap-2">
+            @php $isDelivered = in_array($donHang->TrangThai, ['Đã giao', 'DaGiao']); @endphp
             <!-- Form cập nhật trạng thái đơn hàng -->
-            <form action="{{ route('admin.orders.status', $donHang->MaDH) }}" method="POST" class="d-flex align-items-center gap-2">
-                @csrf
-                <label class="small text-muted text-nowrap fw-semibold">Trạng thái:</label>
-                <select name="trang_thai" class="form-select form-select-sm" style="width: 170px;">
-                    <option value="ChoDuyet" {{ in_array($donHang->TrangThai, ['ChoDuyet']) ? 'selected' : '' }}>Chờ duyệt</option>
-                    <option value="DangXuLy" {{ in_array($donHang->TrangThai, ['DangXuLy']) ? 'selected' : '' }}>Đang xử lý</option>
-                    <option value="DangGiao" {{ in_array($donHang->TrangThai, ['DangGiao']) ? 'selected' : '' }}>Đang giao hàng</option>
-                    <option value="Đã giao" {{ in_array($donHang->TrangThai, ['Đã giao', 'DaGiao']) ? 'selected' : '' }}>Đã giao thành công</option>
-                    <option value="Đã hủy" {{ in_array($donHang->TrangThai, ['Đã hủy', 'DaHuy']) ? 'selected' : '' }}>Đã hủy (Hoàn kho)</option>
-                </select>
-                <button type="submit" class="btn btn-primary btn-sm px-3 rounded-pill">
-                    Lưu
-                </button>
-            </form>
+            @if($isDelivered)
+                <div class="d-flex align-items-center gap-2">
+                    <label class="small text-muted text-nowrap fw-semibold">Trạng thái:</label>
+                    <select class="form-select form-select-sm" style="width: 170px;" disabled>
+                        <option selected>Đã giao thành công</option>
+                    </select>
+                    <span class="badge bg-success-subtle text-success border border-success-subtle px-3 py-2 rounded-pill">
+                        <i class="fa-solid fa-lock me-1"></i>Đã khóa
+                    </span>
+                </div>
+            @else
+                <form action="{{ route('admin.orders.status', $donHang->MaDH) }}" method="POST" class="d-flex align-items-center gap-2">
+                    @csrf
+                    <label class="small text-muted text-nowrap fw-semibold">Trạng thái:</label>
+                    <select name="trang_thai" class="form-select form-select-sm" style="width: 170px;">
+                        <option value="ChoDuyet" {{ in_array($donHang->TrangThai, ['ChoDuyet', 'Chờ duyệt', 'Chờ xác nhận']) ? 'selected' : '' }}>Chờ duyệt</option>
+                        <option value="Đang xử lý" {{ in_array($donHang->TrangThai, ['Đang xử lý', 'DangXuLy']) ? 'selected' : '' }}>Đang xử lý</option>
+                        <option value="Đang giao" {{ in_array($donHang->TrangThai, ['Đang giao', 'DangGiao']) ? 'selected' : '' }}>Đang giao hàng</option>
+                        <option value="Đã giao" {{ in_array($donHang->TrangThai, ['Đã giao', 'DaGiao']) ? 'selected' : '' }}>Đã giao thành công</option>
+                        <option value="Đã hủy" {{ in_array($donHang->TrangThai, ['Đã hủy', 'DaHuy']) ? 'selected' : '' }}>Đã hủy (Hoàn kho)</option>
+                    </select>
+                    <button type="submit" class="btn btn-primary btn-sm px-3 rounded-pill">
+                        Lưu
+                    </button>
+                </form>
+            @endif
             <a href="{{ route('admin.orders.index') }}" class="btn btn-outline-secondary btn-sm rounded-pill">
                 Quay lại
             </a>

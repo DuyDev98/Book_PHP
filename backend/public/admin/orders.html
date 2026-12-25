@@ -246,9 +246,10 @@
             const paymentMethod = (o.PhuongThucThanhToan || 'COD').toUpperCase();
             const paymentRef = String(o.payment_ref || '');
             const isMockPayment = paymentRef.toUpperCase().startsWith('MOCK-');
+            const isDelivered = ['Đã giao', 'DaGiao'].includes(o.TrangThai);
             const isCancelled = ['Đã hủy', 'DaHuy'].includes(o.TrangThai);
             const isLegacyTransfer = paymentMethod === 'VIETQR';
-            const canModifyItems = !['Đã giao', 'DaGiao', 'Đã hủy', 'DaHuy'].includes(o.TrangThai)
+            const canModifyItems = !isDelivered && !isCancelled
                 && pStatus !== 'paid';
             const items = (o.chi_tiets || []).map(item => {
                 const b = item.sach || {};
@@ -276,6 +277,7 @@
 
             const showRefundOptions = isCancelled && ['paid', 'CanHoanTien', 'DaHoanTien'].includes(pStatus);
             const showLegacyVietQrConfirm = isLegacyTransfer && !isCancelled && ['pending', 'pending_verify'].includes(pStatus);
+            const canSubmitStatusUpdate = !isDelivered || showLegacyVietQrConfirm;
             let cancellationRequestPanel = '';
             if (o.cancellation_request_status === 'pending') {
                 cancellationRequestPanel = `
@@ -445,7 +447,10 @@
                 <div class="p-3 border rounded-3 bg-white">
                     <div class="row g-3 align-items-end">
                         <div class="col-md-5">
-                            <label class="form-label small fw-bold"><i class="bi bi-truck me-1 text-primary"></i>Trạng thái vận đơn:</label>
+                            <label class="form-label small fw-bold">
+                                <i class="bi bi-truck me-1 text-primary"></i>Trạng thái vận đơn:
+                                ${isDeliveredLocked ? '<span class="badge bg-success-subtle text-success border border-success-subtle ms-1"><i class="bi bi-lock-fill me-1"></i>Đã khóa</span>' : ''}
+                            </label>
                             <select id="modalStatusSelect" class="form-select" ${isDeliveredLocked ? 'disabled' : ''}>
                                 ${statusOptionsHtml}
                             </select>
@@ -466,13 +471,13 @@
                             ` : `<div class="form-control bg-light">${escapeHtml(paymentStatusLabel)}</div>`}
                         </div>
                         <div class="col-md-3">
-                            <button class="btn btn-primary w-100 fw-semibold" onclick="updateOrderStatus(${o.MaDH})" ${isDeliveredLocked ? 'disabled' : ''}>
-                                <i class="bi bi-check2 me-1"></i>${isDeliveredLocked ? 'Đã chốt đơn' : 'Cập nhật'}
+                            <button class="btn ${canSubmitStatusUpdate ? 'btn-primary' : 'btn-secondary'} w-100 fw-semibold" onclick="updateOrderStatus(${o.MaDH})" ${canSubmitStatusUpdate ? '' : 'disabled'}>
+                                <i class="bi ${canSubmitStatusUpdate ? 'bi-check2' : 'bi-lock-fill'} me-1"></i>${canSubmitStatusUpdate ? 'Cập nhật' : 'Đã khóa'}
                             </button>
                         </div>
                     </div>
-                    <small class="text-muted d-block mt-2">
-                        <i class="bi bi-info-circle me-1"></i>${statusNote}
+                    <small class="${isDelivered ? 'text-success' : 'text-muted'} d-block mt-2">
+                        <i class="bi ${isDelivered ? 'bi-lock-fill' : 'bi-info-circle'} me-1"></i>${statusNote}
                     </small>
                 </div>
             `;
@@ -591,8 +596,13 @@
         }
 
         async function updateOrderStatus(id) {
-            const status = document.getElementById('modalStatusSelect').value;
+            const statusSelect = document.getElementById('modalStatusSelect');
             const paymentStatusSelect = document.getElementById('modalPayStatusSelect');
+            if (statusSelect && statusSelect.disabled && !paymentStatusSelect) {
+                showToast('Đơn hàng đã giao thành công đã được khóa, không thể thay đổi trạng thái.', 'warning');
+                return;
+            }
+            const status = statusSelect.value;
             const payload = { TrangThai: status };
             if (paymentStatusSelect) payload.TrangThaiThanhToan = paymentStatusSelect.value;
 

@@ -213,9 +213,9 @@ class OrderPaymentAndRevenueTest extends TestCase
     }
 
     /**
-     * Revenue is deducted only when the refund has actually been completed.
+     * Delivered orders are locked and cannot be cancelled or reverted afterwards.
      */
-    public function test_revenue_updates_correctly_when_delivered_and_then_cancelled()
+    public function test_delivered_order_is_locked_and_preserves_revenue_and_stock()
     {
         $initialStats = $this->actingAs($this->adminUser, 'sanctum')->getJson('/api/admin/dashboard')->json('data');
         $initialRevenue = $initialStats['totalRevenue'];

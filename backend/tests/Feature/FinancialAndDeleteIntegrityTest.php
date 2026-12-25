@@ -156,10 +156,18 @@ class FinancialAndDeleteIntegrityTest extends TestCase
             'TrangThai' => 'Đã giao',
         ])->assertStatus(200);
 
-        // Từ Đã giao không được lùi ngược về ChoDuyet
-        $this->actingAs($this->admin, 'sanctum')->putJson("/api/orders/{$orderId}/status", [
-            'TrangThai' => 'ChoDuyet',
-        ])->assertStatus(400);
+        // Từ Đã giao bị khóa cố định: không được đổi sang bất kỳ trạng thái nào (kể cả ChoDuyet hay Đã hủy)
+        foreach ([DonHang::CHO_DUYET, DonHang::DANG_XU_LY, DonHang::DANG_GIAO, DonHang::DA_HUY] as $targetStatus) {
+            $this->actingAs($this->admin, 'sanctum')->putJson("/api/orders/{$orderId}/status", [
+                'TrangThai' => $targetStatus,
+            ])->assertStatus(400);
+        }
+
+        $this->actingAs($this->admin, 'sanctum')
+            ->putJson("/api/orders/{$orderId}/cancel")
+            ->assertStatus(400);
+
+        $this->assertSame(DonHang::DA_GIAO, DonHang::findOrFail($orderId)->TrangThai);
     }
 
     /**

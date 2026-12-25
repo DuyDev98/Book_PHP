@@ -223,7 +223,7 @@ class DonHang extends Model
     /**
      * Hủy đơn hàng, hoàn kho & hoàn lượt voucher (an toàn khi gọi đồng thời).
      *
-     * @param  bool  $byAdmin  Admin được hủy cả đơn đã giao (trả hàng) / đơn đã thanh toán (-> Cần hoàn tiền)
+     * @param  bool  $byAdmin  Admin được hủy đơn đã thanh toán (-> Cần hoàn tiền); đơn đã giao được khóa
      */
     public function huyDonHang(bool $byAdmin = false): bool
     {
@@ -356,6 +356,9 @@ class DonHang extends Model
             $oldStatus = $order->trangThaiChuan() ?? self::CHO_DUYET;
             $oldPayment = $order->TrangThaiThanhToan ?? self::TT_PENDING;
 
+            if ($oldStatus === self::DA_GIAO && $newStatus !== self::DA_GIAO) {
+                throw new \RuntimeException('Đơn hàng đã giao thành công đã được khóa, không thể thay đổi trạng thái.');
+            }
             if ($oldStatus !== $newStatus && ! self::chuyenTrangThaiHopLe($oldStatus, $newStatus)) {
                 throw new \RuntimeException("Không thể chuyển đơn hàng từ '{$oldStatus}' sang '{$newStatus}'.");
             }
