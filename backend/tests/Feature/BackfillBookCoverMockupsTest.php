@@ -5,12 +5,13 @@ namespace Tests\Feature;
 use App\Models\DanhMuc;
 use App\Models\Sach;
 use Illuminate\Foundation\Testing\RefreshDatabase;
-use PHPUnit\Framework\Assert;
 use Tests\TestCase;
 
 class BackfillBookCoverMockupsTest extends TestCase
 {
     use RefreshDatabase;
+
+    protected bool $seed = true;
 
     public function test_command_updates_generated_covers_and_preserves_custom_urls(): void
     {
