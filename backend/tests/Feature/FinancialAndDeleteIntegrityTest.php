@@ -164,10 +164,29 @@ class FinancialAndDeleteIntegrityTest extends TestCase
         ]);
         $orderId2 = $res2->json('data.MaDH');
         $this->actingAs($this->admin, 'sanctum')->putJson("/api/orders/{$orderId2}/status", [
-            'TrangThai' => 'Đang giao',
+            'TrangThai' => DonHang::DANG_XU_LY,
         ])->assertStatus(200);
+        // Từ Đang xử lý không được lùi ngược về ChoDuyet
         $this->actingAs($this->admin, 'sanctum')->putJson("/api/orders/{$orderId2}/status", [
-            'TrangThai' => 'Đã giao',
+            'TrangThai' => DonHang::CHO_DUYET,
+        ])->assertStatus(400);
+
+        $this->actingAs($this->admin, 'sanctum')->putJson("/api/orders/{$orderId2}/status", [
+            'TrangThai' => DonHang::DANG_GIAO,
+        ])->assertStatus(200);
+        // Từ Đang giao không được lùi ngược về ChoDuyet hoặc Đang xử lý
+        foreach ([DonHang::CHO_DUYET, DonHang::DANG_XU_LY] as $backwardStatus) {
+            $this->actingAs($this->admin, 'sanctum')->putJson("/api/orders/{$orderId2}/status", [
+                'TrangThai' => $backwardStatus,
+            ])->assertStatus(400);
+        }
+        $this->actingAs($this->admin)->post(route('admin.orders.status', $orderId2), [
+            'trang_thai' => DonHang::CHO_DUYET,
+        ])->assertSessionHas('error');
+        $this->assertSame(DonHang::DANG_GIAO, DonHang::findOrFail($orderId2)->TrangThai);
+
+        $this->actingAs($this->admin, 'sanctum')->putJson("/api/orders/{$orderId2}/status", [
+            'TrangThai' => DonHang::DA_GIAO,
         ])->assertStatus(200);
 
         // Từ Đã giao bị khóa cố định: không được đổi sang bất kỳ trạng thái nào (kể cả ChoDuyet hay Đã hủy)

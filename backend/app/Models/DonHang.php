@@ -351,25 +351,19 @@ class DonHang extends Model
     }
 
     /**
-     * Các bước chuyển trạng thái hợp lệ
+     * Các bước chuyển trạng thái hợp lệ (chỉ tiến một chiều, cấm lùi ngược trạng thái)
      */
     protected static function chuyenTrangThaiHopLe(string $from, string $to): bool
     {
-        $active = [self::CHO_DUYET, self::DANG_XU_LY, self::DANG_GIAO];
+        $transitions = [
+            self::CHO_DUYET => [self::DANG_XU_LY, self::DANG_GIAO, self::DA_GIAO, self::DA_HUY],
+            self::DANG_XU_LY => [self::DANG_GIAO, self::DA_GIAO, self::DA_HUY],
+            self::DANG_GIAO => [self::DA_GIAO, self::DA_HUY],
+            self::DA_GIAO => [], // Đơn đã giao là trạng thái cuối, không cho hủy hay lùi ngược
+            self::DA_HUY => [], // Đơn đã hủy là trạng thái cuối, khóa cứng không cho khôi phục
+        ];
 
-        if (in_array($from, $active, true)) {
-            return in_array($to, array_merge($active, [self::DA_GIAO, self::DA_HUY]), true);
-        }
-
-        if ($from === self::DA_GIAO) {
-            return false; // Đơn đã giao là trạng thái cuối, không cho hủy hay lùi ngược
-        }
-
-        if ($from === self::DA_HUY) {
-            return false; // Đơn đã hủy là trạng thái cuối, khóa cứng không cho khôi phục sang trạng thái khác
-        }
-
-        return false;
+        return in_array($to, $transitions[$from] ?? [], true);
     }
 
     /**

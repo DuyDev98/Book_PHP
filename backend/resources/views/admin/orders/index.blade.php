@@ -85,12 +85,19 @@
                                         </button>
                                     </div>
                                 @else
+                                    @php
+                                        $normRow = \App\Models\DonHang::chuanHoaTrangThai($o->TrangThai) ?? \App\Models\DonHang::CHO_DUYET;
+                                    @endphp
                                     <form action="{{ route('admin.orders.status', $o->MaDH) }}" method="POST" class="d-flex align-items-center gap-1">
                                         @csrf
                                         <select name="trang_thai" class="form-select form-select-sm" style="width: 140px;">
-                                            <option value="ChoDuyet" {{ in_array($o->TrangThai, ['ChoDuyet', 'Chờ duyệt', 'Chờ xác nhận']) ? 'selected' : '' }}>Chờ duyệt</option>
-                                            <option value="Đang xử lý" {{ in_array($o->TrangThai, ['Đang xử lý', 'DangXuLy']) ? 'selected' : '' }}>Đang xử lý</option>
-                                            <option value="Đang giao" {{ in_array($o->TrangThai, ['Đang giao', 'DangGiao']) ? 'selected' : '' }}>Đang giao</option>
+                                            @if($normRow === \App\Models\DonHang::CHO_DUYET)
+                                                <option value="ChoDuyet" selected>Chờ duyệt</option>
+                                                <option value="Đang xử lý">Đang xử lý</option>
+                                            @elseif($normRow === \App\Models\DonHang::DANG_XU_LY)
+                                                <option value="Đang xử lý" selected>Đang xử lý</option>
+                                            @endif
+                                            <option value="Đang giao" {{ $normRow === \App\Models\DonHang::DANG_GIAO ? 'selected' : '' }}>Đang giao</option>
                                             <option value="Đã giao">Đã giao</option>
                                             <option value="Đã hủy">Đã hủy</option>
                                         </select>

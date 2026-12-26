@@ -30,13 +30,20 @@
                     </button>
                 </div>
             @else
+                @php
+                    $normShow = \App\Models\DonHang::chuanHoaTrangThai($donHang->TrangThai) ?? \App\Models\DonHang::CHO_DUYET;
+                @endphp
                 <form action="{{ route('admin.orders.status', $donHang->MaDH) }}" method="POST" class="d-flex align-items-center gap-2">
                     @csrf
                     <label class="small text-muted text-nowrap fw-semibold">Trạng thái:</label>
                     <select name="trang_thai" class="form-select form-select-sm" style="width: 190px;">
-                        <option value="ChoDuyet" {{ in_array($donHang->TrangThai, ['ChoDuyet', 'Chờ duyệt', 'Chờ xác nhận']) ? 'selected' : '' }}>Chờ duyệt</option>
-                        <option value="Đang xử lý" {{ in_array($donHang->TrangThai, ['Đang xử lý', 'DangXuLy']) ? 'selected' : '' }}>Đang xử lý</option>
-                        <option value="Đang giao" {{ in_array($donHang->TrangThai, ['Đang giao', 'DangGiao']) ? 'selected' : '' }}>Đang giao hàng</option>
+                        @if($normShow === \App\Models\DonHang::CHO_DUYET)
+                            <option value="ChoDuyet" selected>Chờ duyệt</option>
+                            <option value="Đang xử lý">Đang xử lý</option>
+                        @elseif($normShow === \App\Models\DonHang::DANG_XU_LY)
+                            <option value="Đang xử lý" selected>Đang xử lý</option>
+                        @endif
+                        <option value="Đang giao" {{ $normShow === \App\Models\DonHang::DANG_GIAO ? 'selected' : '' }}>Đang giao hàng</option>
                         <option value="Đã giao">Đã giao thành công</option>
                         <option value="Đã hủy">Đã hủy (Hoàn kho)</option>
                     </select>

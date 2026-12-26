@@ -378,6 +378,19 @@
                 statusOptions = [
                     { value: 'Đã hủy', label: 'Đã hủy (Trạng thái cuối)' }
                 ];
+            } else if (normalizedStatus === 'Đang xử lý') {
+                statusOptions = [
+                    { value: 'Đang xử lý', label: 'Đang xử lý (Đóng gói)' },
+                    { value: 'Đang giao', label: 'Đang giao hàng', disabled: hasPendingCancelRequest },
+                    { value: 'Đã giao', label: 'Đã giao', disabled: hasPendingCancelRequest },
+                    { value: 'Đã hủy', label: (!isCod && pStatus === 'paid') ? 'Đã hủy (Chờ hoàn tiền)' : 'Đã hủy (Tự động hoàn kho)' }
+                ];
+            } else if (normalizedStatus === 'Đang giao') {
+                statusOptions = [
+                    { value: 'Đang giao', label: 'Đang giao hàng' },
+                    { value: 'Đã giao', label: 'Đã giao', disabled: hasPendingCancelRequest },
+                    { value: 'Đã hủy', label: (!isCod && pStatus === 'paid') ? 'Đã hủy (Chờ hoàn tiền)' : 'Đã hủy (Tự động hoàn kho)' }
+                ];
             } else {
                 statusOptions = [
                     { value: 'ChoDuyet', label: 'ChoDuyet (Chờ duyệt đơn)' },
