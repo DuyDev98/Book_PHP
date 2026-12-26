@@ -54,10 +54,10 @@ if not defined ready (
 echo.
 echo ========================================================
 echo [HOAN TAT] He thong da san sang hoat dong:
-echo - Website Khach Hang: http://127.0.0.1:3000
-echo - Trang Quan Tri Admin: http://127.0.0.1:3000/admin/index.html
-echo - Backend RESTful API: http://127.0.0.1:8000/api
+echo - Website Khach Hang: http://localhost:3000
+echo - Trang Quan Tri Admin: http://localhost:3000/admin/index.html
+echo - Backend RESTful API: http://localhost:8000/api
 echo - MySQL: 127.0.0.1:3308
 echo ========================================================
 echo.
-start http://127.0.0.1:3000
+start http://localhost:3000

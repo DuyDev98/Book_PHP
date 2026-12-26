@@ -152,24 +152,30 @@ class AuthController extends Controller
         $verifiedName = null;
 
         // 1. Xác thực chuẩn Firebase ID Token qua Google Identity Toolkit API
-        $firebaseApiKey = config('services.firebase.api_key')
-            ?: env('FIREBASE_API_KEY', 'AIzaSyBR0nT77BWgPvgDTso42Ts3nOEsJIng7BY');
+        $firebaseApiKey = config('services.firebase.api_key');
 
-        try {
-            $firebaseRes = Http::timeout(8)->post(
-                "https://identitytoolkit.googleapis.com/v1/accounts:lookup?key={$firebaseApiKey}",
-                ['idToken' => $request->idToken]
-            );
+        if ($firebaseApiKey) {
+            try {
+                $firebaseRes = Http::timeout(8)->post(
+                    "https://identitytoolkit.googleapis.com/v1/accounts:lookup?key={$firebaseApiKey}",
+                    ['idToken' => $request->idToken]
+                );
 
-            if ($firebaseRes->successful()) {
-                $users = $firebaseRes->json('users');
-                if (! empty($users[0]['email'])) {
-                    $verifiedEmail = strtolower(trim($users[0]['email']));
-                    $verifiedName = $users[0]['displayName'] ?? null;
+                if ($firebaseRes->successful()) {
+                    $users = $firebaseRes->json('users');
+                    if (! empty($users[0]['email'])) {
+                        $verifiedEmail = strtolower(trim($users[0]['email']));
+                        $verifiedName = $users[0]['displayName'] ?? null;
+                    }
+                } else {
+                    Log::warning('Firebase accounts:lookup failed', [
+                        'status' => $firebaseRes->status(),
+                        'error' => $firebaseRes->json('error.message') ?? $firebaseRes->body(),
+                    ]);
                 }
+            } catch (\Exception $e) {
+                Log::warning('Firebase accounts:lookup error: '.$e->getMessage());
             }
-        } catch (\Exception $e) {
-            Log::warning('Firebase accounts:lookup error: '.$e->getMessage());
         }
 
         // 2. Fallback kiểm tra nếu client gửi Google OAuth2 ID Token thuần
@@ -181,6 +187,11 @@ class AuthController extends Controller
                 if ($oauthRes->successful() && ! empty($oauthRes->json('email'))) {
                     $verifiedEmail = strtolower(trim($oauthRes->json('email')));
                     $verifiedName = $oauthRes->json('name') ?? null;
+                } else {
+                    Log::warning('Google oauth2 tokeninfo failed', [
+                        'status' => $oauthRes->status(),
+                        'error' => $oauthRes->json('error_description') ?? $oauthRes->json('error'),
+                    ]);
                 }
             } catch (\Exception $e) {
                 Log::warning('Google oauth2 tokeninfo error: '.$e->getMessage());
@@ -194,7 +205,7 @@ class AuthController extends Controller
             ], 401);
         }
 
-        $name = trim($verifiedName ?: $request->name ?: explode('@', $verifiedEmail)[0]);
+        $name = mb_substr(trim($verifiedName ?: $request->name ?: explode('@', $verifiedEmail)[0]), 0, 100);
 
         try {
             return DB::transaction(function () use ($verifiedEmail, $name) {

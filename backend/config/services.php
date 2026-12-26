@@ -39,4 +39,8 @@ return [
         'key' => env('GOOGLE_BOOKS_API_KEY'),
     ],
 
+    'firebase' => [
+        'api_key' => env('FIREBASE_API_KEY', 'AIzaSyBR0nT77BWgPvgDTso42Ts3nOEsJIng7BY'),
+    ],
+
 ];
